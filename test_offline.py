@@ -64,9 +64,12 @@ check("fee ledger recorded", qp["fee_ledger"]["fee_ckb"] == 0.3 and qp["fee_ledg
 pub = get("/api/state?viewer=public")
 mine = [x for x in pub["questions"] if x["id"] == qp["id"]][0]
 check("private answer masked for public", mine["answer"] is None and "answer_hidden" in mine)
-own = get("/api/state")
+own = get("/api/state?viewer=asker")
 mine2 = [x for x in own["questions"] if x["id"] == qp["id"]][0]
 check("asker sees private answer", mine2["answer"] == "secret answer")
+default_view = get("/api/state")
+mine3 = [x for x in default_view["questions"] if x["id"] == qp["id"]][0]
+check("private masked by default (no viewer param)", mine3["answer"] is None)
 check("expert profile counts + fees", own["expert_profile"]["answered_count"] >= 2 and own["expert_profile"]["platform_fees_ckb"] >= 0.39)
 check("notifications recorded both sides", any(n["who"] == "asker" for n in own["notifications"]) and any(n["who"] == "expert" for n in own["notifications"]))
 print("ALL PASS" if not fails else f"{len(fails)} FAILURES"); sys.exit(1 if fails else 0)

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AskVault — pay for an answer, escrowed on Fiber hold invoices</title>
-<meta name="description" content="Paid questions escrowed in Fiber hold invoices: locked until answered, refunded on deadline. Fiber Network Product Hackathon, Pudge testnet.">
+<title>AskVault (simulated hosted demo) — pay for an answer, escrowed on Fiber hold invoices</title>
+<meta name="description" content="Simulated hosted demo; real Pudge testnet evidence inside. Paid questions escrowed in Fiber hold invoices: locked until answered, refunded on deadline.">
 <style>
 :root{--bg:#0b0f14;--card:#141a22;--line:#232d3a;--tx:#e8edf3;--mut:#93a1b3;--acc:#4da3ff;--ok:#2fbf71;--warn:#e0a800;--bad:#e05260}
 *{box-sizing:border-box}body{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;background:radial-gradient(900px 420px at 50% -120px,#16324f 0,var(--bg) 60%);color:var(--tx)}
@@ -43,16 +43,16 @@ footer{color:var(--mut);font-size:13px;line-height:1.6;margin-top:28px}
 </div>
 
 <div class="card"><div class="bal">
-<div><div class="lbl">Asker wallet (simulated)</div><div class="amt" id="balAsker">196 CKB</div><small id="lockAsker">locked in escrow: 0 CKB</small></div>
+<div><div class="lbl">Asker wallet available (simulated)</div><div class="amt" id="balAsker">196 CKB available</div><small id="lockAsker">locked in escrow: 0 CKB</small></div>
 <div><div class="lbl">Expert node (simulated)</div><div class="amt" id="balExpert">4 CKB</div><small id="lockExpert">held for expert: 0 CKB</small></div>
 <div><div class="lbl">Platform fees (simulated)</div><div class="amt" id="balPlatform">0 CKB</div><small>3% on settled answers only · refunds free</small></div>
-<div><div class="lbl">Channel</div><div class="amt" style="font-size:16px;padding-top:6px">ChannelReady</div><small>mock of channel 0x3a5c…2513</small></div>
+<div><div class="lbl">Channel</div><div class="amt" style="font-size:16px;padding-top:6px">ChannelReady</div><small>simulated channel (real channel id in repo evidence)</small></div>
 </div></div>
 
 <div class="card"><div class="row"><div>
 <h3 style="margin-top:2px">Expert page · Fiber protocol support</h3>
 <p style="margin:4px 0"><b>@fiber-expert</b> <span class="pill">Pudge testnet demo profile</span></p>
-<small>Topics: Fiber channels · hold invoices · CKB payments. Answered <b id="expCount">1</b> paid question(s) in this demo · answer by the deadline or the asker is auto-refunded. Shareable link: <code>askvault.example/@fiber-expert</code> (demo slug — production link after mainnet onboarding).</small>
+<small>Topics: Fiber channels · hold invoices · CKB payments. Answered <b id="expCount">1</b> paid question(s) in this demo · answer by the deadline or the asker is auto-refunded. Demo slug: <code>@fiber-expert</code> on this page (not yet a live shareable URL — production link after mainnet onboarding).</small>
 </div><div><label>View this page as<select id="viewAs" onchange="render()"><option value="asker">Asker (sees own answers)</option><option value="expert">Expert</option><option value="public">Public visitor (private answers hidden)</option></select></label>
 <small>Answer visibility is chosen by the asker: <b>public</b> answers become the expert showcase; <b>private</b> answers are visible only to asker + expert.</small></div></div></div>
 
@@ -60,10 +60,10 @@ footer{color:var(--mut);font-size:13px;line-height:1.6;margin-top:28px}
 <div class="row"><div><label>Your name<input id="asker" value="fan-01"></label></div>
 <div><label>Price (testnet CKB)<input id="price" type="number" value="3" min="1"></label></div>
 <div><label>Answer visibility<select id="visibility"><option value="public">Public (showcase)</option><option value="private">Private (asker + expert only)</option></select></label></div>
-<div><label>Answer deadline<select id="deadline"><option value="30">30 seconds (demo refund)</option><option value="120" selected>2 minutes (demo)</option><option value="259200">72 hours</option></select></label></div></div>
+<div><label>Answer deadline<select id="deadline"><option value="30">30 seconds (demo refund)</option><option value="120" selected>2 minutes (demo)</option><option value="1500">25 minutes (demo max)</option></select></label></div></div>
 <textarea id="question" rows="3">My Fiber channel is stuck in ChannelReady but payments fail — what should I check first?</textarea>
 <button onclick="ask()">Create escrow invoice</button>
-<small>Trust model, plainly: the AskVault server holds the payment preimage and settles/cancels — platform escrow on Fiber rails, not a trustless atomic swap. Production needs dispute rules and expert-held or threshold preimages.</small>
+<small>Trust model, plainly: the AskVault server holds the payment preimage and settles/cancels — platform escrow on Fiber rails, not a trustless atomic swap. Production needs dispute rules and threshold preimage custody (no single party can settle alone).</small>
 </div>
 
 <div class="card"><h3 style="margin-top:2px">Notifications <span class="pill">simulated in-page feed</span></h3><div id="notes"><small>No notifications yet — ask, pay, answer or refund and both sides get notified here. Production: email/Telegram/webhook.</small></div></div>
@@ -84,7 +84,7 @@ footer{color:var(--mut);font-size:13px;line-height:1.6;margin-top:28px}
 </div>
 <script>
 const $=id=>document.getElementById(id);
-let askerBal=196, expertBal=4, platformBal=0, notes=[], answeredCount=1, qs=[{id:'sample1',asker:'sample-asker',price:3,question:'Sample (already answered on testnet): what stops the expert taking the money without answering?',state:'answered',invoice:'Paid',ph:'0x853612cf253452314a19e452a1291ae7cd4bcf5d701dbf6cf5426c04c6468708',deadline:Date.now(),answer:'The funds were locked in the channel TLC, not in the expert wallet. They only moved when the platform settled with the preimage after this answer was submitted — that settle is the Paid invoice in the evidence panel below.',reason:'',visibility:'public',fee:0.09}];
+let askerBal=196, expertBal=4, platformBal=0, notes=[], answeredCount=0, qs=[{id:'sample1',asker:'sample-asker',price:3,question:'Illustrative sample (not the original e2e text): what stops the expert taking the money without answering?',state:'answered',invoice:'Paid (illustrative)',ph:'illustrative-sample-no-hash',deadline:Date.now(),answer:'The funds were locked in the channel TLC, not in the expert wallet. They only moved when the platform settled with the preimage after this answer was submitted — that settle is the Paid invoice in the evidence panel below.',reason:'',visibility:'public',fee:0.09}];
 function hash(){let h='0x';const c='0123456789abcdef';for(let i=0;i<64;i++)h+=c[Math.floor(Math.random()*16)];return h}
 function notify(who,msg){notes.unshift({who,msg,t:new Date().toLocaleTimeString()});const el=$('notes');if(el)el.innerHTML=notes.slice(0,8).map(n=>`<p style='margin:4px 0'><span class='pill'>${esc(n.who)}</span> ${esc(n.msg)} <small>${n.t}</small></p>`).join('')}
 function esc(s){return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
@@ -96,23 +96,23 @@ function ask(){
 }
 function pay(id){const q=qs.find(x=>x.id===id);const locked=qs.filter(x=>x.state==='held').reduce((a,x)=>a+x.price,0);if(askerBal-locked<q.price)return alert('Insufficient simulated balance (locked escrow counts).');q.state='held';q.invoice='Received';notify('expert','Escrow funded ('+q.price+' CKB held) — answer before the deadline to get paid.');notify('asker','Payment locked in escrow. Refund is automatic if unanswered.');render()}
 function answer(id){const q=qs.find(x=>x.id===id);const a=$('a-'+id).value.trim();if(!a)return alert('Write the expert answer first.');q.answer=a;q.state='answered';q.invoice='Paid';askerBal-=q.price;expertBal+=Math.round((q.price-q.fee)*100)/100;platformBal=Math.round((platformBal+q.fee)*100)/100;answeredCount++;notify('asker','Your answer is in — escrow released ('+(q.visibility==='private'?'private answer, only you and the expert can read it':'public answer, now on the expert showcase')+').');notify('expert','Paid '+(Math.round((q.price-q.fee)*100)/100)+' CKB (3% platform fee '+q.fee+' CKB).');render()}
-function cancel(id,reason){const q=qs.find(x=>x.id===id);q.state='refunded';q.invoice='Cancelled';q.reason=reason||'cancelled, asker refunded in full (fee 0)';notify('asker','Escrow cancelled — full refund, no fee.');render()}
+function cancel(id,reason){const q=qs.find(x=>x.id===id);q.state='refunded';q.invoice='Cancelled';q.reason=reason||'cancelled, asker refunded in full (fee 0)';notify('asker','Invoice cancelled before payment — nothing was charged.');render()}
 function tick(){let changed=false;const now=Date.now();
   qs.forEach(q=>{if(q.state==='held'&&now>q.deadline){q.state='refunded';q.invoice='Cancelled';q.reason='answer deadline passed, platform auto-cancel — full refund';notify('asker','Deadline passed unanswered — auto-refunded in full, no fee.');notify('expert','A held question expired unanswered; escrow refunded.');changed=true}
-  if(q.state==='open'&&now>q.deadline){q.state='expired';q.invoice='Expired';q.reason='unpaid invoice expired on its own';changed=true}});
+  if(q.state==='open'&&now>q.deadline){q.state='expired';q.invoice='Expired';q.reason='unpaid invoice expired on its own';notify('asker','Unpaid invoice expired; nothing was charged.');changed=true}});
   if(changed)render(); else qs.forEach(q=>{const el=document.getElementById('left-'+q.id);if(el)el.textContent=Math.max(0,Math.round((q.deadline-Date.now())/1000))+'s'});
 }
 function render(){
   const view=($('viewAs')||{}).value||'asker';
   const locked=qs.filter(q=>q.state==='held').reduce((s,q)=>s+q.price,0);
-  $('balAsker').textContent=askerBal+' CKB';$('balExpert').textContent=expertBal+' CKB';$('balPlatform').textContent=platformBal+' CKB';$('expCount').textContent=answeredCount;
+  $('balAsker').textContent=(askerBal-locked)+' CKB available';$('balExpert').textContent=expertBal+' CKB';$('balPlatform').textContent=platformBal+' CKB';$('expCount').textContent=answeredCount;
   $('lockAsker').textContent='locked in escrow: '+locked+' CKB';$('lockExpert').textContent='held for expert: '+locked+' CKB';
   $('list').innerHTML=qs.slice().reverse().map(q=>{
     const left=Math.max(0,Math.round((q.deadline-Date.now())/1000));
     let actions='';
     if(q.state==='open')actions=`<button onclick="pay('${q.id}')">Pay ${q.price} CKB into escrow</button><button class="ghost" onclick="cancel('${q.id}')">Cancel</button>`;
-    if(q.state==='held')actions=`<textarea id="a-${q.id}" rows="2" placeholder="Expert: write your answer — submitting it releases the escrow…"></textarea><button onclick="answer('${q.id}')">Submit answer &amp; release ${q.price} CKB</button><small>Held escrow cannot be cancelled by the asker — only the deadline refunds it.</small>`;
-    return `<div class="card"><span class="badge ${q.state}">${q.state}</span> <b>${q.price} CKB</b> · ${esc(q.asker)} → expert · invoice: ${q.invoice} · deadline in <span id="left-${q.id}">${left}s</span>
+    if(q.state==='held')actions=`<textarea id="a-${q.id}" rows="2" placeholder="Expert: write your answer — submitting it releases the escrow…"></textarea><button onclick="answer('${q.id}')">Submit answer &amp; release escrow (${Math.round((q.price-q.fee)*100)/100} to expert)</button><small>Held escrow cannot be cancelled by the asker — only the deadline refunds it.</small>`;
+    return `<div class="card"><span class="badge ${q.state}">${q.state}</span> <b>${q.price} CKB</b> · ${esc(q.asker)} → expert · invoice: ${q.invoice} · ${(q.state==='open'||q.state==='held')?`deadline in <span id="left-${q.id}">${left}s</span>`:'settled'}
     <p>${esc(q.question)}</p>${q.answer?((q.visibility==='private'&&view==='public')?`<p><b>Answer:</b> <small>Private answer — visible only to the asker and the expert. The escrow receipt below is public proof it was paid.</small></p>`:`<p><b>Answer:</b> ${esc(q.answer)}</p>`):''}
     ${q.reason?`<p><small>${esc(q.reason)}</small></p>`:''}${actions}
     <br><small>${q.visibility||'public'} answer · platform fee on settle: ${q.fee} CKB (3%, refunds free) · Escrow receipt · payment_hash <code>${q.ph}</code> (simulated)</small></div>`}).join('')||'<p class="sub">No questions yet — create the first escrow above.</p>';

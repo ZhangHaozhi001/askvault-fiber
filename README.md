@@ -34,7 +34,7 @@ Mock / simplified for the demo:
 - Trust model: the AskVault server holds the payment preimage and decides
   settle vs cancel. This is **platform escrow on Fiber rails**, not a
   trustless atomic swap. Production would need dispute rules and ideally
-  expert-held or threshold preimages.
+  threshold preimage custody (no single party can settle alone).
 - Pricing in testnet CKB (no RUSD/fiat), no dispute flow. Notifications are an in-page simulated feed (production: email/Telegram/webhook); expert profile is a demo card with a slug link, no auth.
 
 ## Run it
@@ -69,4 +69,4 @@ Evidence: `e2e-evidence.json` (payment hashes + balance deltas),
 Hosted demo (simulated node, labelled on-page; real evidence embedded):
 https://zhanghaozhi001.github.io/askvault-fiber/
 Repo: https://github.com/ZhangHaozhi001/askvault-fiber
-Demo video script + rendered caption cut: video/SCRIPT.md, video/askvault-demo.mp4
+Demo video script + rendered caption cut: video/SCRIPT.md, video/askvault-demo-v3.mp4

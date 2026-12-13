@@ -11,7 +11,7 @@ const assert=(n,c)=>{console.log((c?'PASS':'FAIL')+' '+n);if(!c)process.exitCode
 // judge path: ask -> pay -> answer (private, fee split)
 ctx.ask();let q=ctx.qs[ctx.qs.length-1];
 assert('ask creates open private q',q.state==='open'&&q.visibility==='private'&&q.fee===0.09);
-ctx.pay(q.id);assert('pay held + locked',q.state==='held'&&el('lockAsker').textContent.includes('3'));
+ctx.pay(q.id);assert('pay held + locked + available drops',q.state==='held'&&el('lockAsker').textContent.includes('3')&&el('balAsker').textContent.includes('193'));
 el('a-'+q.id).value='Check TLC expiry and peer connection.';
 ctx.answer(q.id);
 assert('answered Paid',q.state==='answered'&&q.invoice==='Paid');
@@ -26,5 +26,5 @@ assert('asker sees answer',el('list').innerHTML.includes('Check TLC expiry'));
 el('visibility').value='public';el('deadline').value='30';ctx.ask();let q2=ctx.qs[ctx.qs.length-1];
 ctx.pay(q2.id);q2.deadline=Date.now()-1;ctx.tick();
 assert('deadline auto-refund no fee',q2.state==='refunded'&&ctx.platformBal===0.09&&ctx.askerBal===193);
-assert('expert count 2',ctx.answeredCount===2);
+assert('expert count 1 (sample not counted)',ctx.answeredCount===1);
 console.log('judge-path done');
