@@ -72,4 +72,49 @@ mine3 = [x for x in default_view["questions"] if x["id"] == qp["id"]][0]
 check("private masked by default (no viewer param)", mine3["answer"] is None)
 check("expert profile counts + fees", own["expert_profile"]["answered_count"] >= 2 and own["expert_profile"]["platform_fees_ckb"] >= 0.39)
 check("notifications recorded both sides", any(n["who"] == "asker" for n in own["notifications"]) and any(n["who"] == "expert" for n in own["notifications"]))
+# --- Codex red-team regressions: P0 persist-before-settle, P1 sync/deadline gates ---
+orig_rpc = srv.rpc
+# P0: settle succeeds on node but RPC response is lost -> answer must survive
+state["invoice"] = "Open"
+code, q4 = post("/api/ask", {"question": "lost settle response?", "price_ckb": 1, "deadline_s": 3600})
+post("/api/pay", {"id": q4["id"]})
+def rpc_settle_lost(url, method, params=None):
+    if method == "settle_invoice":
+        state["invoice"] = "Paid"; raise RuntimeError("response lost")
+    return orig_rpc(url, method, params)
+srv.rpc = rpc_settle_lost
+code, q4r = post("/api/answer", {"id": q4["id"], "answer": "persisted answer"})
+check("P0 lost settle response keeps answer", code == 200 and q4r["state"] == "answered" and q4r["answer"] == "persisted answer")
+srv.rpc = orig_rpc
+# P0b: settle truly fails -> answer persisted as pending, retry reconciles
+state["invoice"] = "Open"
+code, q5 = post("/api/ask", {"question": "settle fails then retry?", "price_ckb": 1, "deadline_s": 3600})
+post("/api/pay", {"id": q5["id"]})
+def rpc_settle_down(url, method, params=None):
+    if method == "settle_invoice": raise RuntimeError("node down")
+    return orig_rpc(url, method, params)
+srv.rpc = rpc_settle_down
+code, _ = post("/api/answer", {"id": q5["id"], "answer": "retry me"})
+check("P0 failed settle returns error, not fake success", code == 400)
+srv.rpc = orig_rpc
+code, q5r = post("/api/answer", {"id": q5["id"], "answer": "retry me"})
+check("P0 retry after failed settle reconciles", code == 200 and q5r["state"] == "answered" and q5r["answer"] == "retry me")
+# P1: invoice sync failure blocks settlement
+state["invoice"] = "Open"
+code, q6 = post("/api/ask", {"question": "sync fail?", "price_ckb": 1, "deadline_s": 3600})
+post("/api/pay", {"id": q6["id"]})
+def rpc_sync_down(url, method, params=None):
+    if method == "get_invoice": raise RuntimeError("sync down")
+    return orig_rpc(url, method, params)
+srv.rpc = rpc_sync_down
+code, _ = post("/api/answer", {"id": q6["id"], "answer": "should not settle"})
+check("P1 sync failure blocks settlement", code == 400 and state["invoice"] == "Received")
+srv.rpc = orig_rpc
+# P1: past-deadline held question cannot settle (auto-refund instead)
+state["invoice"] = "Open"
+code, q7 = post("/api/ask", {"question": "too late?", "price_ckb": 1, "deadline_s": 1})
+post("/api/pay", {"id": q7["id"]})
+import time as _t; _t.sleep(1.2)
+code, _ = post("/api/answer", {"id": q7["id"], "answer": "late"})
+check("P1 past-deadline settlement blocked", code == 400 and state["invoice"] == "Cancelled")
 print("ALL PASS" if not fails else f"{len(fails)} FAILURES"); sys.exit(1 if fails else 0)
