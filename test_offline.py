@@ -49,4 +49,24 @@ state["invoice"] = "Open"
 code, q3 = post("/api/ask", {"question": "cancel open?", "price_ckb": 1, "deadline_s": 3600})
 code, q3 = post("/api/cancel", {"id": q3["id"]}); check("open cancel -> refunded", q3["state"] == "refunded")
 check("double cancel rejected", post("/api/cancel", {"id": q3["id"]})[0] == 400)
+
+# --- round 2: visibility / notifications / expert profile / 3% fee ---
+def get(path):
+    with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=10) as r:
+        return json.loads(r.read())
+check("bad visibility rejected", post("/api/ask", {"question": "q", "visibility": "secret"})[0] == 400)
+state["invoice"] = "Open"
+code, qp = post("/api/ask", {"question": "private one?", "price_ckb": 10, "deadline_s": 3600, "visibility": "private"})
+check("fee fields 3%", qp["fee_ckb"] == 0.3 and qp["expert_net_ckb"] == 9.7)
+post("/api/pay", {"id": qp["id"]})
+code, qp = post("/api/answer", {"id": qp["id"], "answer": "secret answer"})
+check("fee ledger recorded", qp["fee_ledger"]["fee_ckb"] == 0.3 and qp["fee_ledger"]["settled_on_chain_ckb"] == 10)
+pub = get("/api/state?viewer=public")
+mine = [x for x in pub["questions"] if x["id"] == qp["id"]][0]
+check("private answer masked for public", mine["answer"] is None and "answer_hidden" in mine)
+own = get("/api/state")
+mine2 = [x for x in own["questions"] if x["id"] == qp["id"]][0]
+check("asker sees private answer", mine2["answer"] == "secret answer")
+check("expert profile counts + fees", own["expert_profile"]["answered_count"] >= 2 and own["expert_profile"]["platform_fees_ckb"] >= 0.39)
+check("notifications recorded both sides", any(n["who"] == "asker" for n in own["notifications"]) and any(n["who"] == "expert" for n in own["notifications"]))
 print("ALL PASS" if not fails else f"{len(fails)} FAILURES"); sys.exit(1 if fails else 0)

@@ -9,6 +9,13 @@ Hosted demo (simulated node, labelled): https://zhanghaozhi001.github.io/askvaul
 
 Judge quick path: open the demo, create escrow → pay (HELD) → answer (Paid) → second question with 30s deadline → auto-refund. Offline boundary tests: `python3 test_offline.py` (mock RPC, 14 checks).
 
+## Round-2 features
+
+- **Answer visibility**: asker picks public (expert showcase) or private (asker + expert only; public view masks the answer, escrow receipt stays public).
+- **Notifications**: both sides notified on ask/pay/answer/refund (simulated in-page feed; server records them in state).
+- **Expert page**: profile card with topics, answered count, shareable slug.
+- **3% platform fee**: only on settled answers (expert nets 97%); refunds free. Hosted demo splits balances; local server records the fee ledger (on-chain settle moves the full price to the expert node — production would split the invoice or add a second payment).
+
 ## What is real, what is mock (plainly)
 
 Real, running against two live fnn v0.10.1 nodes on Pudge testnet:
@@ -28,7 +35,7 @@ Mock / simplified for the demo:
   settle vs cancel. This is **platform escrow on Fiber rails**, not a
   trustless atomic swap. Production would need dispute rules and ideally
   expert-held or threshold preimages.
-- Pricing in testnet CKB (no RUSD/fiat), no notifications, no dispute flow.
+- Pricing in testnet CKB (no RUSD/fiat), no dispute flow. Notifications are an in-page simulated feed (production: email/Telegram/webhook); expert profile is a demo card with a slug link, no auth.
 
 ## Run it
 

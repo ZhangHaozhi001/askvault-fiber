@@ -83,8 +83,25 @@ def refresh(q):
             q["sync_error"] = f"auto-cancel: {e}"
     return q
 
-def public(q):
-    return {k: v for k, v in q.items() if k != "preimage"}
+FEE_RATE = 0.03  # platform fee on settled answers only; refunds are free
+
+def notify(db, who, msg):
+    db.setdefault("notifications", []).append(
+        {"who": who, "msg": msg, "ts": int(time.time())})
+
+def public(q, viewer="asker"):
+    out = {k: v for k, v in q.items() if k != "preimage"}
+    if out.get("visibility") == "private" and viewer == "public" and out.get("answer"):
+        out["answer"] = None
+        out["answer_hidden"] = "private answer: asker + expert only"
+    return out
+
+def expert_profile(db):
+    answered = [q for q in db["questions"] if q["state"] == "answered"]
+    return {"handle": "@fiber-expert", "topics": ["Fiber channels", "hold invoices", "CKB payments"],
+            "answered_count": len(answered),
+            "platform_fees_ckb": round(sum(q.get("fee_ckb", 0) for q in answered), 4),
+            "fee_rate": FEE_RATE, "refund_fee": 0}
 
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
@@ -111,14 +128,17 @@ class H(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(b)))
             self.end_headers()
             self.wfile.write(b)
-        elif self.path == "/api/state":
+        elif self.path.startswith("/api/state"):
             with LOCK:
                 db = load()
                 for q in db["questions"]:
                     refresh(q)
                 save(db)
-                self.send_json({"questions": [public(q) for q in db["questions"]],
-                                "balances": balances(), "now": int(time.time())})
+                viewer = "public" if "viewer=public" in self.path else "asker"
+                self.send_json({"questions": [public(q, viewer) for q in db["questions"]],
+                                "balances": balances(), "now": int(time.time()),
+                                "expert_profile": expert_profile(db),
+                                "notifications": db.get("notifications", [])[-20:]})
         else:
             self.send_json({"error": "not found"}, 404)
 
@@ -132,6 +152,9 @@ class H(BaseHTTPRequestHandler):
                         raise RuntimeError("question required")
                     if len(str(d["question"])) > 500:
                         raise RuntimeError("question too long (max 500 chars)")
+                    visibility = d.get("visibility", "public")
+                    if visibility not in ("public", "private"):
+                        raise RuntimeError("visibility must be public or private")
                     price = float(d.get("price_ckb", 5))
                     if not (0 < price <= 100000):
                         raise RuntimeError("price_ckb out of range")
@@ -149,10 +172,14 @@ class H(BaseHTTPRequestHandler):
                          "price_ckb": price, "state": "open", "answer": None,
                          "payment_hash": ph, "preimage": "0x" + pre.hex(),
                          "invoice": inv["invoice_address"], "invoice_status": "Open",
+                         "visibility": visibility,
+                         "fee_ckb": round(price * FEE_RATE, 4),
+                         "expert_net_ckb": round(price * (1 - FEE_RATE), 4),
                          "created_ts": int(time.time()),
                          "deadline_ts": int(time.time()) + deadline_s,
                          "balances_before": balances()}
                     db["questions"].append(q)
+                    notify(db, "expert", f"New paid question: {price} CKB escrow invoice created")
                     save(db)
                     self.send_json(public(q))
                 elif self.path in ("/api/pay", "/api/answer", "/api/cancel"):
@@ -165,6 +192,8 @@ class H(BaseHTTPRequestHandler):
                             raise RuntimeError(f"cannot pay in state {q['state']}")
                         pay = rpc(ASKER_RPC, "send_payment", {"invoice": q["invoice"]})
                         q["payment"] = pay
+                        notify(db, "expert", "Escrow funded and held - answer before the deadline")
+                        notify(db, "asker", "Payment locked in escrow; auto-refund if unanswered")
                         for _ in range(40):
                             refresh(q)
                             if q["state"] == "held":
@@ -186,11 +215,20 @@ class H(BaseHTTPRequestHandler):
                                 break
                             time.sleep(1.5)
                         q["balances_after"] = balances()
+                        # Fee accounting: settle moves the full price on-chain to the
+                        # expert node in this demo; the 3% platform fee is recorded in
+                        # the ledger (production: split invoice or second payment).
+                        q["fee_ledger"] = {"fee_ckb": q.get("fee_ckb"),
+                                           "expert_net_ckb": q.get("expert_net_ckb"),
+                                           "settled_on_chain_ckb": q["price_ckb"]}
+                        notify(db, "asker", "Answer submitted - escrow released")
+                        notify(db, "expert", f"Paid net {q.get('expert_net_ckb')} CKB after 3% platform fee")
                     else:  # cancel = refund
                         if q["state"] != "open":
                             raise RuntimeError("held escrow cannot be cancelled unilaterally; only the answer deadline refunds it")
                         rpc(EXPERT_RPC, "cancel_invoice", {"payment_hash": q["payment_hash"]})
                         q["refund_reason"] = d.get("reason", "cancelled before answer")
+                        notify(db, "asker", "Escrow cancelled - full refund, no fee")
                         for _ in range(40):
                             refresh(q)
                             if q["state"] == "refunded":

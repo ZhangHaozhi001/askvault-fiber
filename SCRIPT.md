@@ -1,20 +1,18 @@
-# AskVault demo video script (target 75–90s)
+# AskVault demo video script (88s, v3 simulated screencast)
 
-Format: screen recording of hosted demo + terminal evidence, voiceover EN.
-Rendered fallback: `askvault-demo.mp4` (caption slides, same script) — re-record
-with live clicks before Q3 submission if time allows.
+Format: browser-window simulated screencast of the hosted demo UI with captions
+(askvault-demo-v3.mp4, 8 scenes). Labelled "simulated screencast" on-frame;
+not a live capture. Live recording can replace it before Q3 if time allows.
 
-| t | Visual | Voiceover |
+| t | Visual | Caption / voiceover |
 |---|---|---|
-| 0:00 | Title card: AskVault | "AskVault — pay for an answer, escrowed on Fiber." |
-| 0:05 | Problem: paid Q&A today = pay first, hope | "Paid Q&A today means pay first and hope. Experts answer first and hope. Somebody always trusts blindly." |
-| 0:15 | Ask form: question, 5 CKB, deadline | "With AskVault you post a question, a price, and a deadline." |
-| 0:22 | Create escrow invoice → payment_hash receipt | "The server creates a Fiber hold invoice on the expert's node and keeps the preimage." |
-| 0:30 | Pay → state HELD, locked 5 CKB, invoice Received | "You pay, and the funds lock in the channel TLC. Neither side can touch them." |
-| 0:40 | Expert answer → Paid, balances 196→191 / 4→9 (simulated page) | "The expert answers, the platform settles with the preimage, and only then is the expert paid." |
-| 0:50 | Second question, 30s deadline, no answer → auto-refund Cancelled | "No answer by the deadline? The escrow cancels and the asker is refunded in full. Fee zero." |
-| 1:00 | Evidence panel: 4 payment hashes, funding tx | "This is not a mock-up of the protocol: all four paths ran on Pudge testnet against two live fnn nodes. Hashes are on screen." |
-| 1:10 | Trust model card | "Plainly: the platform holds the preimage — platform escrow on Fiber rails, not a trustless swap. Dispute rules and threshold preimages are the roadmap." |
-| 1:20 | Close: hosted demo URL | "AskVault. The answer is the key that releases the money." |
+| 0:00 | Problem card | Paid Q&A today: somebody always trusts blindly. |
+| 0:11 | Expert page + ask form (3 CKB, private) | Post a question, a price, a deadline — public or private answer. |
+| 0:22 | HELD badge, locked 3 CKB, notification | You pay, and the money locks in a Fiber hold invoice. |
+| 0:33 | ANSWERED/PAID, 2.91 + 0.09 fee split | The expert answers, the platform settles, 97% to the expert. |
+| 0:44 | REFUNDED/Cancelled | No answer in time? Full refund, automatically, fee zero. |
+| 0:55 | Evidence table, 4 hashes | All four paths ran for real on Pudge testnet. |
+| 1:06 | Trust model card | Plainly: platform escrow on Fiber rails, not a trustless swap. |
+| 1:17 | Close + demo URL | AskVault — locked until answered, refunded if not. |
 
-中文对照（要点）：付费提问先付钱还是先回答总有一方盲信；AskVault 把钱锁进 Fiber hold invoice，回答才放款、超时全额退款零手续费；四条路径已在 Pudge 测试网双节点实跑，哈希见证据面板；信任模型明说平台托管 preimage，非无信任原子交换。
+中文对照：付费提问总有一方盲信；提问定价定期限、可选公开/私密答案；付款锁进 Fiber hold invoice；回答才放款（专家 97%、平台 3%、退款免费）；超时自动全额退款；四条路径 Pudge 测试网实跑哈希在屏；信任模型明说平台托管 preimage。
