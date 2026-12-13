@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+"""AskVault — paid-question escrow on Fiber hold invoices (Pudge testnet).
+
+Trust model (stated plainly): the platform server holds the payment preimage.
+The asker pays a hold invoice issued by the expert-side Fiber node; funds sit
+in the TLC (invoice status Received) until the platform settles on answer
+submission or cancels on deadline/refund. This is platform escrow, not a
+trustless atomic swap. All amounts are testnet CKB, zero real money.
+"""
+import hashlib, json, os, secrets, threading, time, urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+ASKER_RPC = os.environ.get("ASKER_RPC", "http://127.0.0.1:8227")   # node A (asker demo wallet)
+EXPERT_RPC = os.environ.get("EXPERT_RPC", "http://127.0.0.1:8237") # node B (expert)
+CKB = 100_000_000
+DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data.json")
+LOCK = threading.Lock()
+
+def rpc(url, method, params=None):
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method,
+                       "params": [params] if params is not None else []}).encode()
+    req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        d = json.loads(r.read())
+    if "error" in d:
+        raise RuntimeError(f"{method}: {d['error']}")
+    return d["result"]
+
+def load():
+    if os.path.exists(DATA):
+        return json.load(open(DATA))
+    return {"questions": []}
+
+def save(db):
+    tmp = DATA + ".tmp"
+    json.dump(db, open(tmp, "w"), indent=1, ensure_ascii=False)
+    os.replace(tmp, DATA)
+
+def balances():
+    out = {}
+    for name, url in (("asker", ASKER_RPC), ("expert", EXPERT_RPC)):
+        ch = rpc(url, "list_channels", {}).get("channels", [])
+        c = ch[0] if ch else {}
+        out[name] = {
+            "local_ckb": int(c.get("local_balance", "0x0"), 16) / CKB,
+            "offered_tlc_ckb": int(c.get("offered_tlc_balance", "0x0"), 16) / CKB,
+            "received_tlc_ckb": int(c.get("received_tlc_balance", "0x0"), 16) / CKB,
+            "channel_state": (c.get("state") or {}).get("state_name"),
+            "channel_id": c.get("channel_id"),
+        }
+    return out
+
+def invoice_status(ph):
+    return rpc(EXPERT_RPC, "get_invoice", {"payment_hash": ph}).get("status")
+
+def refresh(q):
+    """Sync local state with the Fiber invoice; enforce answer deadline."""
+    if q["state"] in ("answered", "refunded", "expired"):
+        return q
+    try:
+        st = invoice_status(q["payment_hash"])
+    except Exception as e:
+        q["sync_error"] = str(e)
+        return q
+    q["invoice_status"] = st
+    if st == "Received" and q["state"] in ("open", "held"):
+        q["state"] = "held"
+        q["held_at"] = q.get("held_at") or int(time.time())
+    if st == "Paid":
+        q["state"] = "answered"
+    elif st == "Cancelled":
+        q["state"] = "refunded"
+    elif st == "Expired":
+        q["state"] = "expired"
+    # deadline enforcement: held past deadline -> platform cancels (refund)
+    if q["state"] == "held" and time.time() > q["deadline_ts"]:
+        try:
+            rpc(EXPERT_RPC, "cancel_invoice", {"payment_hash": q["payment_hash"]})
+            q["state"] = "refunded"
+            q["refund_reason"] = "answer deadline passed, platform auto-cancel"
+            q["invoice_status"] = invoice_status(q["payment_hash"])
+        except Exception as e:
+            q["sync_error"] = f"auto-cancel: {e}"
+    return q
+
+def public(q):
+    return {k: v for k, v in q.items() if k != "preimage"}
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def send_json(self, obj, code=200):
+        b = json.dumps(obj, ensure_ascii=False).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def body(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        return json.loads(self.rfile.read(n) or b"{}")
+
+    def do_GET(self):
+        if self.path in ("/", "/index.html"):
+            p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html")
+            b = open(p, "rb").read()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(b)))
+            self.end_headers()
+            self.wfile.write(b)
+        elif self.path == "/api/state":
+            with LOCK:
+                db = load()
+                for q in db["questions"]:
+                    refresh(q)
+                save(db)
+                self.send_json({"questions": [public(q) for q in db["questions"]],
+                                "balances": balances(), "now": int(time.time())})
+        else:
+            self.send_json({"error": "not found"}, 404)
+
+    def do_POST(self):
+        try:
+            d = self.body()
+            with LOCK:
+                db = load()
+                if self.path == "/api/ask":
+                    price = float(d.get("price_ckb", 5))
+                    deadline_s = int(d.get("deadline_s", 72 * 3600))
+                    invoice_expiry_s = int(d.get("invoice_expiry_s", 3600))
+                    pre = secrets.token_bytes(32)
+                    ph = "0x" + hashlib.sha256(pre).hexdigest()
+                    inv = rpc(EXPERT_RPC, "new_invoice", {
+                        "amount": hex(int(price * CKB)), "currency": "Fibt",
+                        "payment_hash": ph, "hash_algorithm": "sha256",
+                        "expiry": hex(invoice_expiry_s),
+                        "description": "AskVault paid question escrow"})
+                    q = {"id": secrets.token_hex(4), "asker": d.get("asker", "anon"),
+                         "expert": d.get("expert", "expert"), "question": d["question"],
+                         "price_ckb": price, "state": "open", "answer": None,
+                         "payment_hash": ph, "preimage": "0x" + pre.hex(),
+                         "invoice": inv["invoice_address"], "invoice_status": "Open",
+                         "created_ts": int(time.time()),
+                         "deadline_ts": int(time.time()) + deadline_s,
+                         "balances_before": balances()}
+                    db["questions"].append(q)
+                    save(db)
+                    self.send_json(public(q))
+                elif self.path in ("/api/pay", "/api/answer", "/api/cancel"):
+                    q = next(x for x in db["questions"] if x["id"] == d["id"])
+                    refresh(q)
+                    if self.path == "/api/pay":
+                        if q["state"] != "open":
+                            raise RuntimeError(f"cannot pay in state {q['state']}")
+                        pay = rpc(ASKER_RPC, "send_payment", {"invoice": q["invoice"]})
+                        q["payment"] = pay
+                        for _ in range(40):
+                            refresh(q)
+                            if q["state"] == "held":
+                                break
+                            time.sleep(1.5)
+                    elif self.path == "/api/answer":
+                        if q["state"] != "held":
+                            raise RuntimeError(f"cannot answer in state {q['state']}")
+                        q["answer"] = d["answer"]
+                        q["answered_ts"] = int(time.time())
+                        rpc(EXPERT_RPC, "settle_invoice",
+                            {"payment_hash": q["payment_hash"],
+                             "payment_preimage": q["preimage"]})
+                        for _ in range(40):
+                            refresh(q)
+                            if q["state"] == "answered":
+                                break
+                            time.sleep(1.5)
+                        q["balances_after"] = balances()
+                    else:  # cancel = refund
+                        if q["state"] not in ("open", "held"):
+                            raise RuntimeError(f"cannot cancel in state {q['state']}")
+                        rpc(EXPERT_RPC, "cancel_invoice", {"payment_hash": q["payment_hash"]})
+                        q["refund_reason"] = d.get("reason", "cancelled before answer")
+                        for _ in range(40):
+                            refresh(q)
+                            if q["state"] == "refunded":
+                                break
+                            time.sleep(1.5)
+                        q["balances_after"] = balances()
+                    save(db)
+                    self.send_json(public(q))
+                else:
+                    self.send_json({"error": "not found"}, 404)
+        except Exception as e:
+            self.send_json({"error": str(e)}, 400)
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", "8791"))
+    print(f"AskVault on http://127.0.0.1:{port} asker={ASKER_RPC} expert={EXPERT_RPC}")
+    ThreadingHTTPServer(("127.0.0.1", port), H).serve_forever()
