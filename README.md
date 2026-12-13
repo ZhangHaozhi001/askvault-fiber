@@ -7,7 +7,9 @@ and you are refunded. Built for the Fiber Network Product Hackathon
 
 Hosted demo (simulated node, labelled): https://zhanghaozhi001.github.io/askvault-fiber/ · Repo: https://github.com/ZhangHaozhi001/askvault-fiber
 
-Judge quick path: open the demo, create escrow → pay (HELD) → answer (Paid) → second question with 30s deadline → auto-refund. Offline boundary tests: `python3 test_offline.py` (mock RPC, 14 checks).
+Judge quick path: open the demo, create escrow → pay (HELD) → answer (Paid) → second question with 30s deadline → auto-refund. Offline boundary tests: `python3 test_offline.py` (mock RPC).
+
+**Submission video (live Fiber flow):** `askvault-demo-v4-live.mp4` (99s) shows a real run against two local fnn v0.10.1 nodes on Pudge testnet — held payment (invoice `Received`, 3 CKB locked in the TLC) → answer settlement (`Paid`, expert +3 CKB) → second held payment → deadline auto-refund (`Cancelled`, TLC cleared) — with invoice states and channel balances on screen, verified at the end by direct `get_invoice`/`get_payment` RPC. Captured 2026-12-13 18:46–18:47 CST; full hashes/balances in `live-evidence.json`, timestamped transcript in `live-run.log`, reproducible via `live_demo.py` (needs the live nodes + `server.py`). The older `askvault-demo-v3.mp4` is a labelled simulated screencast of the hosted UI and is superseded for submission.
 
 ## Round-2 features
 
@@ -86,8 +88,12 @@ The browser-only simulated page is `index.html` (served locally at
    `Cancelled`, asker refunded in full, fee 0 on the direct channel.
 5. Unpaid invoices expire on their own (`Expired`).
 
-Evidence: `e2e-evidence.json` (payment hashes + balance deltas from the
-recorded live run; regenerate it with `python3 e2e_test.py` against your own
+Evidence: `live-evidence.json` + `live-run.log` (2026-12-13 live video run:
+settle payment_hash `0x3456783b00e4082af704b8f5ca2d098c70da06f7369dc99ab76f12b94b0357e6`
+Paid/Success, deadline-refund payment_hash
+`0x965a28adefe2cdb11e35b6c7baa63ff80e4012eec567ddbeecaee400a42d3a2f`
+Cancelled/Failed, fee 0 on the direct channel, balances asker 190→187 /
+expert 10→13 testnet CKB) and `e2e-evidence.json` (earlier four-path run; regenerate it with `python3 e2e_test.py` against your own
 nodes — note the script asserts exact balance deltas, so run it on a fresh
 channel state). Channel funding tx
 `0xff6c639ead25f927900817a6b81fecc723d741155a04a275f3971e05bfa4a2b4`
@@ -96,4 +102,4 @@ channel state). Channel funding tx
 Hosted demo (simulated node, labelled on-page; real evidence embedded):
 https://zhanghaozhi001.github.io/askvault-fiber/
 Repo: https://github.com/ZhangHaozhi001/askvault-fiber
-Demo video script + rendered caption cut (repo root): `SCRIPT.md`, `askvault-demo-v3.mp4`
+Demo video: `askvault-demo-v4-live.mp4` (live nodes, see above) with script/shot list in `SCRIPT.md`; `askvault-demo-v3.mp4` is the superseded simulated cut.
