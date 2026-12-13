@@ -30,15 +30,16 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-bottom:1px
 footer{color:var(--mut);font-size:13px;line-height:1.6;margin-top:28px}
 </style></head><body><div class="wrap">
 <h1>Ask<span class="v">Vault</span></h1>
-<p class="sub">Ask a paid question. Your CKB locks in a Fiber <b>hold invoice</b> — the expert is paid only after answering. No answer by the deadline, the escrow is cancelled and you are refunded in full. Built for the Fiber Network Product Hackathon (“Show Me the Use Case”), Pudge testnet, zero real money.</p>
+<p class="sub">Ask a paid question. Your CKB locks in a Fiber <b>hold invoice</b> — platform escrow on Fiber rails: the platform holds the preimage and releases payment when an answer is submitted. No answer by the deadline, the escrow is cancelled and you are refunded in full (fee 0 on the direct demo channel). Built for the Fiber Network Product Hackathon (“Show Me the Use Case”), Pudge testnet, zero real money.</p>
 
 <div class="banner"><b>Hosted demo = simulated node, labelled plainly.</b> This page runs the full escrow flow in your browser with a mock Fiber node, because the real demo needs two live <code>fnn</code> nodes and a funded channel. The real thing was run end-to-end on Pudge testnet — payment hashes and balance deltas are in the evidence panel below, and the local server (<code>server.py</code>) talks to live nodes unchanged.</div>
 
+<div class="card" style="border-color:#1d4d33"><b>Judge quick path (60 seconds):</b> <small>1) Create escrow invoice → 2) Pay into escrow (state HELD, locked balance rises) → 3) Submit answer (Paid, expert +price) → 4) Create a second one with the 30-second deadline, pay, wait — auto-refund, fee 0. Real testnet hashes are in the evidence panel at the bottom.</small></div>
 <div class="steps">
 <div class="step"><span class="n">1 · Ask</span><b>Post + price + deadline</b>Server creates a hold invoice on the expert node and keeps the preimage.</div>
 <div class="step"><span class="n">2 · Lock</span><b>Pay into escrow</b>Invoice goes <i>Received</i>; funds sit locked in the channel TLC.</div>
 <div class="step"><span class="n">3 · Answer</span><b>Settle on answer</b>Expert answers → settle with preimage → <i>Paid</i>, answer unlocks.</div>
-<div class="step"><span class="n">4 · Refund</span><b>Deadline = money back</b>No answer in time → <i>cancel_invoice</i> → <i>Cancelled</i>, full refund, fee 0.</div>
+<div class="step"><span class="n">4 · Refund</span><b>Deadline = money back</b>No answer in time → <i>cancel_invoice</i> → <i>Cancelled</i>, full refund, fee 0 on the direct demo channel. Once held, the asker cannot unilaterally cancel.</div>
 </div>
 
 <div class="card"><div class="bal">
@@ -50,9 +51,9 @@ footer{color:var(--mut);font-size:13px;line-height:1.6;margin-top:28px}
 <div class="card">
 <h3 style="margin-top:2px">Ask a question</h3>
 <div class="row"><div><label>Your name<input id="asker" value="fan-01"></label></div>
-<div><label>Price (testnet CKB)<input id="price" type="number" value="5" min="1"></label></div>
+<div><label>Price (testnet CKB)<input id="price" type="number" value="3" min="1"></label></div>
 <div><label>Answer deadline<select id="deadline"><option value="30">30 seconds (demo refund)</option><option value="120" selected>2 minutes (demo)</option><option value="259200">72 hours</option></select></label></div></div>
-<textarea id="question" rows="3">How do Fiber hold invoices actually lock funds until a preimage is revealed?</textarea>
+<textarea id="question" rows="3">My Fiber channel is stuck in ChannelReady but payments fail — what should I check first?</textarea>
 <button onclick="ask()">Create escrow invoice</button>
 <small>Trust model, plainly: the AskVault server holds the payment preimage and settles/cancels — platform escrow on Fiber rails, not a trustless atomic swap. Production needs dispute rules and expert-held or threshold preimages.</small>
 </div>
@@ -74,22 +75,22 @@ footer{color:var(--mut);font-size:13px;line-height:1.6;margin-top:28px}
 </div>
 <script>
 const $=id=>document.getElementById(id);
-let askerBal=196, expertBal=4, qs=[];
+let askerBal=196, expertBal=4, qs=[{id:'sample1',asker:'sample-asker',price:3,question:'Sample (already answered on testnet): what stops the expert taking the money without answering?',state:'answered',invoice:'Paid',ph:'0x853612cf253452314a19e452a1291ae7cd4bcf5d701dbf6cf5426c04c6468708',deadline:Date.now(),answer:'The funds were locked in the channel TLC, not in the expert wallet. They only moved when the platform settled with the preimage after this answer was submitted — that settle is the Paid invoice in the evidence panel below.',reason:''}];
 function hash(){let h='0x';const c='0123456789abcdef';for(let i=0;i<64;i++)h+=c[Math.floor(Math.random()*16)];return h}
 function esc(s){return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function ask(){
   const price=+$('price').value, q=$('question').value.trim();
-  if(!q||!(price>0))return alert('Question and a positive price required.');
+  if(!q)return alert('Write a question first.'); if(q.length>500)return alert('Keep the question under 500 characters.'); if(!(price>0)||price>196)return alert('Price must be between 1 and 196 testnet CKB.');
   qs.push({id:Math.random().toString(36).slice(2,10),asker:$('asker').value||'anon',price,question:q,state:'open',invoice:'Open',ph:hash(),deadline:Date.now()+ (+$('deadline').value)*1000,answer:'',reason:''});
   render();
 }
-function pay(id){const q=qs.find(x=>x.id===id);if(askerBal<q.price)return alert('Insufficient simulated balance.');q.state='held';q.invoice='Received';render()}
+function pay(id){const q=qs.find(x=>x.id===id);const locked=qs.filter(x=>x.state==='held').reduce((a,x)=>a+x.price,0);if(askerBal-locked<q.price)return alert('Insufficient simulated balance (locked escrow counts).');q.state='held';q.invoice='Received';render()}
 function answer(id){const q=qs.find(x=>x.id===id);const a=$('a-'+id).value.trim();if(!a)return alert('Write the expert answer first.');q.answer=a;q.state='answered';q.invoice='Paid';askerBal-=q.price;expertBal+=q.price;render()}
 function cancel(id,reason){const q=qs.find(x=>x.id===id);q.state='refunded';q.invoice='Cancelled';q.reason=reason||'cancelled, asker refunded in full (fee 0)';render()}
 function tick(){let changed=false;const now=Date.now();
   qs.forEach(q=>{if(q.state==='held'&&now>q.deadline){q.state='refunded';q.invoice='Cancelled';q.reason='answer deadline passed, platform auto-cancel — full refund';changed=true}
   if(q.state==='open'&&now>q.deadline){q.state='expired';q.invoice='Expired';q.reason='unpaid invoice expired on its own';changed=true}});
-  if(changed||qs.some(q=>q.state==='held'||q.state==='open'))render();
+  if(changed)render(); else qs.forEach(q=>{const el=document.getElementById('left-'+q.id);if(el)el.textContent=Math.max(0,Math.round((q.deadline-Date.now())/1000))+'s'});
 }
 function render(){
   const locked=qs.filter(q=>q.state==='held').reduce((s,q)=>s+q.price,0);
@@ -99,8 +100,8 @@ function render(){
     const left=Math.max(0,Math.round((q.deadline-Date.now())/1000));
     let actions='';
     if(q.state==='open')actions=`<button onclick="pay('${q.id}')">Pay ${q.price} CKB into escrow</button><button class="ghost" onclick="cancel('${q.id}')">Cancel</button>`;
-    if(q.state==='held')actions=`<textarea id="a-${q.id}" rows="2" placeholder="Expert answer…">The payment is conditional on revealing the preimage of the payment hash. Until then the TLC stays locked in the channel; settle reveals it and pays, cancel fails the TLC and refunds.</textarea><button onclick="answer('${q.id}')">Submit answer &amp; release ${q.price} CKB</button><button class="ghost" onclick="cancel('${q.id}')">Refund asker</button>`;
-    return `<div class="card"><span class="badge ${q.state}">${q.state}</span> <b>${q.price} CKB</b> · ${esc(q.asker)} → expert · invoice: ${q.invoice} · deadline in ${left}s
+    if(q.state==='held')actions=`<textarea id="a-${q.id}" rows="2" placeholder="Expert: write your answer — submitting it releases the escrow…"></textarea><button onclick="answer('${q.id}')">Submit answer &amp; release ${q.price} CKB</button><small>Held escrow cannot be cancelled by the asker — only the deadline refunds it.</small>`;
+    return `<div class="card"><span class="badge ${q.state}">${q.state}</span> <b>${q.price} CKB</b> · ${esc(q.asker)} → expert · invoice: ${q.invoice} · deadline in <span id="left-${q.id}">${left}s</span>
     <p>${esc(q.question)}</p>${q.answer?`<p><b>Answer:</b> ${esc(q.answer)}</p>`:''}
     ${q.reason?`<p><small>${esc(q.reason)}</small></p>`:''}${actions}
     <br><small>Escrow receipt · payment_hash <code>${q.ph}</code> (simulated)</small></div>`}).join('')||'<p class="sub">No questions yet — create the first escrow above.</p>';
