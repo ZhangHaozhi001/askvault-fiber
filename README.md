@@ -5,6 +5,10 @@ paid only after answering. No answer by the deadline → the escrow is cancelled
 and you are refunded. Built for the Fiber Network Product Hackathon
 ("Show Me the Use Case"), Pudge testnet, zero real money.
 
+Hosted demo (simulated node, labelled): https://zhanghaozhi001.github.io/askvault-fiber/ · Repo: https://github.com/ZhangHaozhi001/askvault-fiber
+
+Judge quick path: open the demo, create escrow → pay (HELD) → answer (Paid) → second question with 30s deadline → auto-refund. Offline boundary tests: `python3 test_offline.py` (mock RPC, 14 checks).
+
 ## What is real, what is mock (plainly)
 
 Real, running against two live fnn v0.10.1 nodes on Pudge testnet:
@@ -46,7 +50,7 @@ No dependencies beyond Python 3 stdlib.
 2. Asker pays → invoice `Received`, funds locked in the channel TLC, both
    sides see the escrow receipt (payment hash + TLC balances).
 3. Expert answers → server settles with the preimage → `Paid`, answer unlocks.
-4. Deadline passes unanswered, or asker cancels → `cancel_invoice` →
+4. Deadline passes unanswered → `cancel_invoice` → (once held, the asker cannot unilaterally cancel; only the deadline refunds)
    `Cancelled`, asker refunded in full, fee 0 on the direct channel.
 5. Unpaid invoices expire on their own (`Expired`).
 
@@ -54,3 +58,8 @@ Evidence: `e2e-evidence.json` (payment hashes + balance deltas),
 `e2e.log` (full run). Channel funding tx
 `0xff6c639ead25f927900817a6b81fecc723d741155a04a275f3971e05bfa4a2b4`
 (committed, block 23,373,894).
+
+Hosted demo (simulated node, labelled on-page; real evidence embedded):
+https://zhanghaozhi001.github.io/askvault-fiber/
+Repo: https://github.com/ZhangHaozhi001/askvault-fiber
+Demo video script + rendered caption cut: video/SCRIPT.md, video/askvault-demo.mp4
