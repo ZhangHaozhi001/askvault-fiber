@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AskVault — pay for an answer, escrowed on Fiber hold invoices</title>
+<meta name="description" content="Paid questions escrowed in Fiber hold invoices: locked until answered, refunded on deadline. Fiber Network Product Hackathon, Pudge testnet.">
+<style>
+:root{--bg:#0b0f14;--card:#141a22;--line:#232d3a;--tx:#e8edf3;--mut:#93a1b3;--acc:#4da3ff;--ok:#2fbf71;--warn:#e0a800;--bad:#e05260}
+*{box-sizing:border-box}body{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;background:radial-gradient(900px 420px at 50% -120px,#16324f 0,var(--bg) 60%);color:var(--tx)}
+.wrap{max-width:920px;margin:0 auto;padding:28px 16px 64px}
+h1{font-size:34px;margin:6px 0 4px;letter-spacing:-.5px}h1 .v{color:var(--acc)}
+.sub{color:var(--mut);line-height:1.55;max-width:720px}
+.banner{border:1px solid #6b5510;background:#241d08;color:#f3d27a;border-radius:12px;padding:12px 14px;margin:16px 0;line-height:1.5;font-size:14px}
+.banner b{color:#ffe08a}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:16px 0}
+.step{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:14px;line-height:1.45}
+.step b{display:block;margin-bottom:4px}.step .n{color:var(--acc);font-weight:700}
+input,textarea,select{width:100%;background:#0b0f14;color:var(--tx);border:1px solid #2c3847;border-radius:9px;padding:10px;margin:5px 0;font:inherit}
+label{font-size:13px;color:var(--mut)}
+button{background:var(--acc);color:#fff;border:0;border-radius:9px;padding:10px 16px;cursor:pointer;margin:5px 6px 5px 0;font:inherit;font-weight:600}
+button:hover{filter:brightness(1.12)}button.ghost{background:#232d3a;color:var(--tx)}
+.badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:700;background:#232d3a;text-transform:uppercase;letter-spacing:.4px}
+.held{background:#6b5510;color:#ffe08a}.answered{background:#0f3d24;color:#7ce6ab}.refunded,.expired{background:#4a1620;color:#ff9aa6}.open{background:#14365e;color:#9cc9ff}
+code{word-break:break-all;color:#9cc9ff;font-size:12px}
+.row{display:flex;gap:12px;flex-wrap:wrap}.row>div{flex:1;min-width:180px}
+small{color:var(--mut);line-height:1.5}
+.bal{display:flex;gap:12px;flex-wrap:wrap}.bal>div{flex:1;min-width:220px;background:#0e141c;border:1px solid var(--line);border-radius:12px;padding:12px}
+.bal .amt{font-size:24px;font-weight:800}.bal .lbl{color:var(--mut);font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+.pill{font-size:11px;border:1px solid var(--line);border-radius:99px;padding:1px 8px;color:var(--mut)}
+footer{color:var(--mut);font-size:13px;line-height:1.6;margin-top:28px}
+</style></head><body><div class="wrap">
+<h1>Ask<span class="v">Vault</span></h1>
+<p class="sub">Ask a paid question. Your CKB locks in a Fiber <b>hold invoice</b> — the expert is paid only after answering. No answer by the deadline, the escrow is cancelled and you are refunded in full. Built for the Fiber Network Product Hackathon (“Show Me the Use Case”), Pudge testnet, zero real money.</p>
+
+<div class="banner"><b>Hosted demo = simulated node, labelled plainly.</b> This page runs the full escrow flow in your browser with a mock Fiber node, because the real demo needs two live <code>fnn</code> nodes and a funded channel. The real thing was run end-to-end on Pudge testnet — payment hashes and balance deltas are in the evidence panel below, and the local server (<code>server.py</code>) talks to live nodes unchanged.</div>
+
+<div class="steps">
+<div class="step"><span class="n">1 · Ask</span><b>Post + price + deadline</b>Server creates a hold invoice on the expert node and keeps the preimage.</div>
+<div class="step"><span class="n">2 · Lock</span><b>Pay into escrow</b>Invoice goes <i>Received</i>; funds sit locked in the channel TLC.</div>
+<div class="step"><span class="n">3 · Answer</span><b>Settle on answer</b>Expert answers → settle with preimage → <i>Paid</i>, answer unlocks.</div>
+<div class="step"><span class="n">4 · Refund</span><b>Deadline = money back</b>No answer in time → <i>cancel_invoice</i> → <i>Cancelled</i>, full refund, fee 0.</div>
+</div>
+
+<div class="card"><div class="bal">
+<div><div class="lbl">Asker wallet (simulated)</div><div class="amt" id="balAsker">196 CKB</div><small id="lockAsker">locked in escrow: 0 CKB</small></div>
+<div><div class="lbl">Expert node (simulated)</div><div class="amt" id="balExpert">4 CKB</div><small id="lockExpert">held for expert: 0 CKB</small></div>
+<div><div class="lbl">Channel</div><div class="amt" style="font-size:16px;padding-top:6px">ChannelReady</div><small>mock of channel 0x3a5c…2513</small></div>
+</div></div>
+
+<div class="card">
+<h3 style="margin-top:2px">Ask a question</h3>
+<div class="row"><div><label>Your name<input id="asker" value="fan-01"></label></div>
+<div><label>Price (testnet CKB)<input id="price" type="number" value="5" min="1"></label></div>
+<div><label>Answer deadline<select id="deadline"><option value="30">30 seconds (demo refund)</option><option value="120" selected>2 minutes (demo)</option><option value="259200">72 hours</option></select></label></div></div>
+<textarea id="question" rows="3">How do Fiber hold invoices actually lock funds until a preimage is revealed?</textarea>
+<button onclick="ask()">Create escrow invoice</button>
+<small>Trust model, plainly: the AskVault server holds the payment preimage and settles/cancels — platform escrow on Fiber rails, not a trustless atomic swap. Production needs dispute rules and expert-held or threshold preimages.</small>
+</div>
+
+<div id="list"></div>
+
+<div class="card">
+<h3 style="margin-top:2px">Real testnet evidence <span class="pill">Pudge · fnn v0.10.1 · two live nodes</span></h3>
+<p><small>Four paths run for real against a funded channel (funding tx <code>0xff6c639ead25f927900817a6b81fecc723d741155a04a275f3971e05bfa4a2b4</code>, committed block 23,373,894). Balances moved exactly by the question price: asker 196 → 193 CKB, expert 4 → 7 CKB; while held, 3 CKB showed as offered/received TLC balances.</small></p>
+<table><tr><th>Path</th><th>Invoice end state</th><th>payment_hash</th></tr>
+<tr><td>Answer → settle</td><td><span class="badge answered">Paid</span></td><td><code>0x853612cf253452314a19e452a1291ae7cd4bcf5d701dbf6cf5426c04c6468708</code></td></tr>
+<tr><td>Cancel → refund</td><td><span class="badge refunded">Cancelled</span></td><td><code>0xc77711044a5aa33b18946b07fc429b3cafa178417aef8463aa8026dc1e3c8598</code></td></tr>
+<tr><td>Deadline → auto-refund</td><td><span class="badge refunded">Cancelled</span></td><td><code>0x9e52cc4122e994ac144bdcaa756a6cd4c01bf0d26e2c2bf8efd9a85bc2e6f60d</code></td></tr>
+<tr><td>Unpaid → expiry</td><td><span class="badge expired">Expired</span></td><td><code>0x7a2cc632e7ad4a54bdc67058790dd2a8fd2e721bf3effe1236a7004975c7df5a</code></td></tr></table>
+<p><small>What is mock even locally: identity (name fields, no accounts/auth), CKB pricing instead of RUSD/fiat, no notifications, no dispute flow. The protocol TLC expiry floor is ~160 minutes, so minute-level deadlines are enforced at the app layer by platform cancel.</small></p>
+</div>
+
+<footer>AskVault · Fiber hold-invoice escrow for paid Q&amp;A · Pudge testnet demo, zero real money · Hosted page simulates the node; local build runs against live <code>fnn</code> nodes.</footer>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let askerBal=196, expertBal=4, qs=[];
+function hash(){let h='0x';const c='0123456789abcdef';for(let i=0;i<64;i++)h+=c[Math.floor(Math.random()*16)];return h}
+function esc(s){return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function ask(){
+  const price=+$('price').value, q=$('question').value.trim();
+  if(!q||!(price>0))return alert('Question and a positive price required.');
+  qs.push({id:Math.random().toString(36).slice(2,10),asker:$('asker').value||'anon',price,question:q,state:'open',invoice:'Open',ph:hash(),deadline:Date.now()+ (+$('deadline').value)*1000,answer:'',reason:''});
+  render();
+}
+function pay(id){const q=qs.find(x=>x.id===id);if(askerBal<q.price)return alert('Insufficient simulated balance.');q.state='held';q.invoice='Received';render()}
+function answer(id){const q=qs.find(x=>x.id===id);const a=$('a-'+id).value.trim();if(!a)return alert('Write the expert answer first.');q.answer=a;q.state='answered';q.invoice='Paid';askerBal-=q.price;expertBal+=q.price;render()}
+function cancel(id,reason){const q=qs.find(x=>x.id===id);q.state='refunded';q.invoice='Cancelled';q.reason=reason||'cancelled, asker refunded in full (fee 0)';render()}
+function tick(){let changed=false;const now=Date.now();
+  qs.forEach(q=>{if(q.state==='held'&&now>q.deadline){q.state='refunded';q.invoice='Cancelled';q.reason='answer deadline passed, platform auto-cancel — full refund';changed=true}
+  if(q.state==='open'&&now>q.deadline){q.state='expired';q.invoice='Expired';q.reason='unpaid invoice expired on its own';changed=true}});
+  if(changed||qs.some(q=>q.state==='held'||q.state==='open'))render();
+}
+function render(){
+  const locked=qs.filter(q=>q.state==='held').reduce((s,q)=>s+q.price,0);
+  $('balAsker').textContent=askerBal+' CKB';$('balExpert').textContent=expertBal+' CKB';
+  $('lockAsker').textContent='locked in escrow: '+locked+' CKB';$('lockExpert').textContent='held for expert: '+locked+' CKB';
+  $('list').innerHTML=qs.slice().reverse().map(q=>{
+    const left=Math.max(0,Math.round((q.deadline-Date.now())/1000));
+    let actions='';
+    if(q.state==='open')actions=`<button onclick="pay('${q.id}')">Pay ${q.price} CKB into escrow</button><button class="ghost" onclick="cancel('${q.id}')">Cancel</button>`;
+    if(q.state==='held')actions=`<textarea id="a-${q.id}" rows="2" placeholder="Expert answer…">The payment is conditional on revealing the preimage of the payment hash. Until then the TLC stays locked in the channel; settle reveals it and pays, cancel fails the TLC and refunds.</textarea><button onclick="answer('${q.id}')">Submit answer &amp; release ${q.price} CKB</button><button class="ghost" onclick="cancel('${q.id}')">Refund asker</button>`;
+    return `<div class="card"><span class="badge ${q.state}">${q.state}</span> <b>${q.price} CKB</b> · ${esc(q.asker)} → expert · invoice: ${q.invoice} · deadline in ${left}s
+    <p>${esc(q.question)}</p>${q.answer?`<p><b>Answer:</b> ${esc(q.answer)}</p>`:''}
+    ${q.reason?`<p><small>${esc(q.reason)}</small></p>`:''}${actions}
+    <br><small>Escrow receipt · payment_hash <code>${q.ph}</code> (simulated)</small></div>`}).join('')||'<p class="sub">No questions yet — create the first escrow above.</p>';
+}
+render();setInterval(tick,1000);
+</script></body></html>
