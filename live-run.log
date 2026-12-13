@@ -1,0 +1,39 @@
+[2026-12-13 18:46:34 CST] LIVE: two real Fiber nodes
+  asker node  version=0.10.1 pubkey=025c028025a7ebfcb7ce15a62f...
+  expert node version=0.10.1 pubkey=026935907784d15541f61c8c47...
+  chain_hash=0x10639e0895502b5688a6be8cf69460d7...
+[2026-12-13 18:46:34 CST] Channel balances before
+  asker  local=190.00 CKB  offered_tlc=0.00  channel=ChannelReady
+  expert local=10.00 CKB  received_tlc=0.00  channel=ChannelReady
+  channel_id=0x3a5c6a787c8a5723db2d99ae79a5d9f5109d683acd4c203a33c393ea03a02513
+[2026-12-13 18:46:34 CST] Question posted: hold invoice created
+  question_id=d6ed4ae2 price=3 CKB state=open invoice_status=Open
+  payment_hash=0x3456783b00e4082af704b8f5ca2d098c70da06f7369dc99ab76f12b94b0357e6
+[2026-12-13 18:46:36 CST] HELD: payment locked in the TLC
+  state=held invoice_status=Received payment_hash=0x3456783b00e4082af704b8f5ca2d098c...
+  asker  local=190.00 CKB  offered_tlc=3.00  channel=ChannelReady
+  expert local=10.00 CKB  received_tlc=3.00  channel=ChannelReady
+[2026-12-13 18:46:37 CST] ANSWERED: settle releases escrow
+  state=answered invoice_status=Paid payment_hash=0x3456783b00e4082af704b8f5ca2d098c...
+  asker  local=187.00 CKB  offered_tlc=0.00  channel=ChannelReady
+  expert local=13.00 CKB  received_tlc=0.00  channel=ChannelReady
+[2026-12-13 18:46:39 CST] Second question HELD, 35s deadline
+  state=held invoice_status=Received payment_hash=0x965a28adefe2cdb11e35b6c7baa63ff8...
+  deadline_ts=1797158832 (35s)
+  asker  local=187.00 CKB  offered_tlc=2.00  channel=ChannelReady
+  expert local=13.00 CKB  received_tlc=2.00  channel=ChannelReady
+[2026-12-13 18:47:12 CST] DEADLINE: auto-refund, invoice Cancelled
+  state=refunded invoice_status=Cancelled reason=answer deadline passed, platform auto-cancel
+  payment_hash=0x965a28adefe2cdb11e35b6c7baa63ff8...
+  asker  local=187.00 CKB  offered_tlc=2.00  channel=ChannelReady
+  expert local=13.00 CKB  received_tlc=2.00  channel=ChannelReady
+[2026-12-13 18:47:16 CST] Refund settled: TLC cleared
+  asker  local=187.00 CKB  offered_tlc=0.00  channel=ChannelReady
+  expert local=13.00 CKB  received_tlc=0.00  channel=ChannelReady
+[2026-12-13 18:47:16 CST] Verified directly on the nodes
+  settle invoice=Paid payment=Success fee=0x0
+  refund invoice=Cancelled payment=Failed fee=0x0
+  asker  local=187.00 CKB  offered_tlc=0.00  channel=ChannelReady
+  expert local=13.00 CKB  received_tlc=0.00  channel=ChannelReady
+  Trust model, plainly: platform escrow on Fiber rails (server holds preimage),
+  not a trustless swap. Hosted page is a labelled simulation; this run is live.
