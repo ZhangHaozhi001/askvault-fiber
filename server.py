@@ -128,7 +128,13 @@ class H(BaseHTTPRequestHandler):
             with LOCK:
                 db = load()
                 if self.path == "/api/ask":
+                    if not str(d.get("question", "")).strip():
+                        raise RuntimeError("question required")
+                    if len(str(d["question"])) > 500:
+                        raise RuntimeError("question too long (max 500 chars)")
                     price = float(d.get("price_ckb", 5))
+                    if not (0 < price <= 100000):
+                        raise RuntimeError("price_ckb out of range")
                     deadline_s = int(d.get("deadline_s", 72 * 3600))
                     invoice_expiry_s = int(d.get("invoice_expiry_s", 3600))
                     pre = secrets.token_bytes(32)
@@ -150,7 +156,9 @@ class H(BaseHTTPRequestHandler):
                     save(db)
                     self.send_json(public(q))
                 elif self.path in ("/api/pay", "/api/answer", "/api/cancel"):
-                    q = next(x for x in db["questions"] if x["id"] == d["id"])
+                    q = next((x for x in db["questions"] if x["id"] == d.get("id")), None)
+                    if q is None:
+                        raise RuntimeError("unknown question id")
                     refresh(q)
                     if self.path == "/api/pay":
                         if q["state"] != "open":
@@ -165,6 +173,8 @@ class H(BaseHTTPRequestHandler):
                     elif self.path == "/api/answer":
                         if q["state"] != "held":
                             raise RuntimeError(f"cannot answer in state {q['state']}")
+                        if not str(d.get("answer", "")).strip():
+                            raise RuntimeError("answer required")
                         q["answer"] = d["answer"]
                         q["answered_ts"] = int(time.time())
                         rpc(EXPERT_RPC, "settle_invoice",
@@ -177,8 +187,8 @@ class H(BaseHTTPRequestHandler):
                             time.sleep(1.5)
                         q["balances_after"] = balances()
                     else:  # cancel = refund
-                        if q["state"] not in ("open", "held"):
-                            raise RuntimeError(f"cannot cancel in state {q['state']}")
+                        if q["state"] != "open":
+                            raise RuntimeError("held escrow cannot be cancelled unilaterally; only the answer deadline refunds it")
                         rpc(EXPERT_RPC, "cancel_invoice", {"payment_hash": q["payment_hash"]})
                         q["refund_reason"] = d.get("reason", "cancelled before answer")
                         for _ in range(40):
