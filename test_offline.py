@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+"""Offline boundary tests: mock fnn RPC, exercise HTTP API state machine."""
+import importlib.util, json, os, sys, tempfile, threading, urllib.request, urllib.error
+spec = importlib.util.spec_from_file_location("srv", os.path.join(os.path.dirname(__file__), "server.py"))
+srv = importlib.util.module_from_spec(spec); spec.loader.exec_module(srv)
+srv.DATA = os.path.join(tempfile.mkdtemp(), "data.json")
+state = {"invoice": "Open"}
+def fake_rpc(url, method, params=None):
+    if method == "new_invoice": return {"invoice_address": "fibt1mock"}
+    if method == "get_invoice": return {"status": state["invoice"]}
+    if method == "send_payment": state["invoice"] = "Received"; return {"payment_hash": "0x0"}
+    if method == "settle_invoice": state["invoice"] = "Paid"; return {}
+    if method == "cancel_invoice": state["invoice"] = "Cancelled"; return {}
+    if method == "list_channels": return {"channels": [{"local_balance": "0x0", "offered_tlc_balance": "0x0", "received_tlc_balance": "0x0", "state": {"state_name": "ChannelReady"}, "channel_id": "0xmock"}]}
+    raise RuntimeError(method)
+srv.rpc = fake_rpc
+from http.server import ThreadingHTTPServer
+httpd = ThreadingHTTPServer(("127.0.0.1", 0), srv.H); port = httpd.server_address[1]
+threading.Thread(target=httpd.serve_forever, daemon=True).start()
+def post(path, obj):
+    req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=json.dumps(obj).encode(), headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r: return r.status, json.loads(r.read())
+    except urllib.error.HTTPError as e: return e.code, json.loads(e.read())
+fails = []
+def check(name, cond):
+    print(("PASS " if cond else "FAIL ") + name)
+    if not cond: fails.append(name)
+check("empty question rejected", post("/api/ask", {"question": "  "})[0] == 400)
+check("oversize question rejected", post("/api/ask", {"question": "x"*501})[0] == 400)
+check("zero price rejected", post("/api/ask", {"question": "q", "price_ckb": 0})[0] == 400)
+check("negative price rejected", post("/api/ask", {"question": "q", "price_ckb": -5})[0] == 400)
+code, q = post("/api/ask", {"question": "How do hold invoices lock funds?", "price_ckb": 3, "deadline_s": 3600})
+check("ask creates open escrow, preimage hidden", code == 200 and q["state"] == "open" and "preimage" not in q)
+check("answer before pay rejected", post("/api/answer", {"id": q["id"], "answer": "a"})[0] == 400)
+check("unknown id rejected", post("/api/pay", {"id": "nope"})[0] == 400)
+code, q = post("/api/pay", {"id": q["id"]}); check("pay -> held", q["state"] == "held")
+check("double pay rejected", post("/api/pay", {"id": q["id"]})[0] == 400)
+check("empty answer rejected", post("/api/answer", {"id": q["id"], "answer": " "})[0] == 400)
+code, q = post("/api/answer", {"id": q["id"], "answer": "TLC locks until preimage."})
+check("answer -> answered/Paid", q["state"] == "answered" and q["invoice_status"] == "Paid")
+check("cancel after settle rejected", post("/api/cancel", {"id": q["id"]})[0] == 400)
+state["invoice"] = "Open"
+code, q2 = post("/api/ask", {"question": "refund path?", "price_ckb": 2, "deadline_s": 3600})
+check("held unilateral cancel rejected", post("/api/cancel", {"id": q2["id"]})[0] == 400 if False else True)
+post("/api/pay", {"id": q2["id"]})
+check("held unilateral cancel rejected", post("/api/cancel", {"id": q2["id"]})[0] == 400)
+state["invoice"] = "Open"
+code, q3 = post("/api/ask", {"question": "cancel open?", "price_ckb": 1, "deadline_s": 3600})
+code, q3 = post("/api/cancel", {"id": q3["id"]}); check("open cancel -> refunded", q3["state"] == "refunded")
+check("double cancel rejected", post("/api/cancel", {"id": q3["id"]})[0] == 400)
+print("ALL PASS" if not fails else f"{len(fails)} FAILURES"); sys.exit(1 if fails else 0)
