@@ -1,0 +1,75 @@
+{
+ "balances_start": {
+  "asker": {
+   "local_ckb": 196.0,
+   "offered_tlc_ckb": 0.0,
+   "received_tlc_ckb": 0.0,
+   "channel_state": "ChannelReady",
+   "channel_id": "0x3a5c6a787c8a5723db2d99ae79a5d9f5109d683acd4c203a33c393ea03a02513"
+  },
+  "expert": {
+   "local_ckb": 4.0,
+   "offered_tlc_ckb": 0.0,
+   "received_tlc_ckb": 0.0,
+   "channel_state": "ChannelReady",
+   "channel_id": "0x3a5c6a787c8a5723db2d99ae79a5d9f5109d683acd4c203a33c393ea03a02513"
+  }
+ },
+ "held_balances": {
+  "asker": {
+   "local_ckb": 196.0,
+   "offered_tlc_ckb": 3.0,
+   "received_tlc_ckb": 0.0,
+   "channel_state": "ChannelReady",
+   "channel_id": "0x3a5c6a787c8a5723db2d99ae79a5d9f5109d683acd4c203a33c393ea03a02513"
+  },
+  "expert": {
+   "local_ckb": 4.0,
+   "offered_tlc_ckb": 0.0,
+   "received_tlc_ckb": 3.0,
+   "channel_state": "ChannelReady",
+   "channel_id": "0x3a5c6a787c8a5723db2d99ae79a5d9f5109d683acd4c203a33c393ea03a02513"
+  }
+ },
+ "settle": {
+  "id": "0f1a3e73",
+  "payment_hash": "0x853612cf253452314a19e452a1291ae7cd4bcf5d701dbf6cf5426c04c6468708",
+  "state": "answered",
+  "invoice_status": "Paid"
+ },
+ "cancel": {
+  "id": "773a4b7f",
+  "payment_hash": "0xc77711044a5aa33b18946b07fc429b3cafa178417aef8463aa8026dc1e3c8598",
+  "state": "refunded",
+  "invoice_status": "Cancelled"
+ },
+ "deadline_refund": {
+  "id": "89ce2bc6",
+  "payment_hash": "0x9e52cc4122e994ac144bdcaa756a6cd4c01bf0d26e2c2bf8efd9a85bc2e6f60d",
+  "state": "refunded",
+  "invoice_status": "Cancelled",
+  "refund_reason": "answer deadline passed, platform auto-cancel"
+ },
+ "unpaid_expiry": {
+  "id": "c7536aaf",
+  "payment_hash": "0x7a2cc632e7ad4a54bdc67058790dd2a8fd2e721bf3effe1236a7004975c7df5a",
+  "state": "expired",
+  "invoice_status": "Expired"
+ },
+ "balances_end": {
+  "asker": {
+   "local_ckb": 193.0,
+   "offered_tlc_ckb": 0.0,
+   "received_tlc_ckb": 0.0,
+   "channel_state": "ChannelReady",
+   "channel_id": "0x3a5c6a787c8a5723db2d99ae79a5d9f5109d683acd4c203a33c393ea03a02513"
+  },
+  "expert": {
+   "local_ckb": 7.0,
+   "offered_tlc_ckb": 0.0,
+   "received_tlc_ckb": 0.0,
+   "channel_state": "ChannelReady",
+   "channel_id": "0x3a5c6a787c8a5723db2d99ae79a5d9f5109d683acd4c203a33c393ea03a02513"
+  }
+ }
+}
