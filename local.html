@@ -23,19 +23,26 @@ async function act(fn){try{await fn();await load()}catch(e){alert(e.message);awa
 function ask(){act(()=>api('/api/ask',{asker:$('asker').value,question:$('question').value,price_ckb:+$('price').value,deadline_s:+$('deadline').value,visibility:$('visibility').value}))}
 function pay(id){act(()=>api('/api/pay',{id}))}
 function cancel(id){act(()=>api('/api/cancel',{id}))}
-function answer(id){act(()=>api('/api/answer',{id,answer:$('a-'+id).value}))}
+const drafts={};
+document.addEventListener('input',e=>{if(e.target.id&&e.target.id.startsWith('a-'))drafts[e.target.id.slice(2)]=e.target.value});
+function answer(id){act(async()=>{await api('/api/answer',{id,answer:$('a-'+id).value});delete drafts[id]})}
 async function load(){
  try{
   const s=await api('/api/state?viewer='+$('viewAs').value);
   const b=s.balances;
   $('balances').innerHTML=`<b>Live channel balances</b> · asker ${b.asker.local_ckb} CKB (offered TLC ${b.asker.offered_tlc_ckb}) · expert ${b.expert.local_ckb} CKB (received TLC ${b.expert.received_tlc_ckb}) · channel ${esc(b.asker.channel_state)} <code>${esc(b.asker.channel_id||'')}</code>`;
-  $('list').innerHTML=s.questions.slice().reverse().map(q=>`<div class="card"><span class="badge">${esc(q.state)}</span> <b>${q.price_ckb} CKB</b> · ${esc(q.asker)} · invoice: ${esc(q.invoice_status)} · ${esc(q.visibility)}${q.sync_error?` · <b>sync error:</b> ${esc(q.sync_error)}`:''}
+  const ae=document.activeElement,editing=ae&&ae.id&&ae.id.startsWith('a-')?ae:null;
+  const sel=editing?{id:editing.id,start:editing.selectionStart,end:editing.selectionEnd}:null;
+  if(!(editing&&editing.value)){$('list').innerHTML=s.questions.slice().reverse().map(q=>`<div class="card"><span class="badge">${esc(q.state)}</span> <b>${q.price_ckb} CKB</b> · ${esc(q.asker)} · invoice: ${esc(q.invoice_status)} · ${esc(q.visibility)}${q.sync_error?` · <b>sync error:</b> ${esc(q.sync_error)}`:''}
    <p>${esc(q.question)}</p>
    ${q.answer?`<p><b>Answer:</b> ${esc(q.answer)}</p>`:q.answer_hidden?`<p><b>Answer:</b> <small>${esc(q.answer_hidden)}</small></p>`:''}
    ${q.answer_pending_settlement?'<p><small>Answer persisted; settlement reconciliation pending — retry Submit answer.</small></p>':''}
    ${q.state==='open'?`<button onclick="pay('${q.id}')">Pay into escrow (hold)</button><button onclick="cancel('${q.id}')">Cancel before payment</button>`:''}
    ${q.state==='held'?`<textarea id="a-${q.id}" rows="2" placeholder="Expert answer — submitting settles the hold invoice"></textarea><button onclick="answer('${q.id}')">Submit answer &amp; settle</button><small>Held escrow cannot be cancelled unilaterally — only the deadline refunds it.</small>`:''}
    <br><small>payment_hash <code>${esc(q.payment_hash)}</code>${q.refund_reason?' · '+esc(q.refund_reason):''}</small></div>`).join('')||'<div class="card">No questions yet.</div>';
+   for(const[id,v]of Object.entries(drafts)){const t=$('a-'+id);if(t)t.value=v}
+   if(sel){const t=$(sel.id);if(t){t.focus();try{t.setSelectionRange(sel.start,sel.end)}catch(e){}}}
+  }
   $('notes').innerHTML=(s.notifications||[]).map(n=>`<div><small>${esc(n.who)}:</small> ${esc(n.msg)}</div>`).join('');
  }catch(e){$('balances').textContent='Live node/API error: '+e.message}
 }
