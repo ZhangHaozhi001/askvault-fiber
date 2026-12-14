@@ -130,7 +130,12 @@ class H(BaseHTTPRequestHandler):
 
     def body(self):
         n = int(self.headers.get("Content-Length") or 0)
-        return json.loads(self.rfile.read(n) or b"{}")
+        if n < 0 or n > 65536:
+            raise RuntimeError("request body too large (max 65536 bytes)")
+        d = json.loads(self.rfile.read(n) or b"{}")
+        if not isinstance(d, dict):
+            raise RuntimeError("JSON object required")
+        return d
 
     def do_GET(self):
         if self.path in ("/", "/index.html", "/local.html", "/sim.html"):
@@ -175,6 +180,10 @@ class H(BaseHTTPRequestHandler):
                         raise RuntimeError("price_ckb out of range")
                     deadline_s = int(d.get("deadline_s", 72 * 3600))
                     invoice_expiry_s = int(d.get("invoice_expiry_s", 3600))
+                    if not (1 <= deadline_s <= 7 * 24 * 3600):
+                        raise RuntimeError("deadline_s out of range (1..604800)")
+                    if not (1 <= invoice_expiry_s <= 7 * 24 * 3600):
+                        raise RuntimeError("invoice_expiry_s out of range (1..604800)")
                     pre = secrets.token_bytes(32)
                     ph = "0x" + hashlib.sha256(pre).hexdigest()
                     inv = rpc(EXPERT_RPC, "new_invoice", {
@@ -219,6 +228,8 @@ class H(BaseHTTPRequestHandler):
                             raise RuntimeError(f"cannot answer in state {q['state']}")
                         if not str(d.get("answer", "")).strip():
                             raise RuntimeError("answer required")
+                        if len(str(d["answer"])) > 5000:
+                            raise RuntimeError("answer too long (max 5000 chars)")
                         # P1: never settle on stale state or past the refund deadline
                         if not q.get("last_sync_ok"):
                             raise RuntimeError("invoice sync failed; settlement blocked, retry when node is reachable")

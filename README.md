@@ -7,7 +7,7 @@ and you are refunded. Built for the Fiber Network Product Hackathon
 
 Hosted demo (simulated node, labelled): https://zhanghaozhi001.github.io/askvault-fiber/ · Repo: https://github.com/ZhangHaozhi001/askvault-fiber
 
-Judge quick path: open the demo, create escrow → pay (HELD) → answer (Paid) → second question with 30s deadline → auto-refund. Offline boundary tests: `python3 test_offline.py` (mock RPC).
+Judge quick path: open the demo, create escrow → pay (HELD) → answer (Paid) → second question with 30s deadline → auto-refund. Offline boundary tests: `python3 test_offline.py` (mock RPC, 34 checks).
 
 **Submission video (live Fiber flow):** `askvault-demo-v5-live.mp4` (99s) shows a real run against two local fnn v0.10.1 nodes on Pudge testnet — held payment (invoice `Received`, 3 CKB locked in the TLC) → answer settlement (`Paid`, expert's Fiber channel balance +3 testnet CKB, 10→13) → second held payment → deadline cancellation (`Cancelled`, locked TLC unlocks back to asker, balances 187/13) — with invoice states and channel balances on screen, verified at the end by direct `get_invoice`/`get_payment` RPC. Captured 2026-12-13 18:46–18:47 CST; full hashes/balances in `live-evidence.json`, timestamped transcript in `live-run.log`, reproducible via `live_demo.py` (needs the live nodes + `server.py`). The older `askvault-demo-v3.mp4` is a labelled simulated screencast of the hosted UI and is superseded for submission.
 
