@@ -89,7 +89,7 @@ assert q1["state"] == "answered" and q1["invoice_status"] == "Paid", q1
 b = call(API, "/api/state?viewer=asker")["balances"]
 ev["settle"] = {"id": q1["id"], "payment_hash": q1["payment_hash"], "state": q1["state"],
                 "invoice_status": q1["invoice_status"], "balances_after": b}
-snap("ANSWERED: settle releases escrow", "Expert answered, platform settles with the preimage. Invoice Paid, expert +3 CKB on-chain.",
+snap("ANSWERED: settle releases escrow", "Expert answered, platform settles with the preimage. Invoice Paid, expert's Fiber channel balance +3 testnet CKB.",
      [f"state=answered invoice_status=Paid payment_hash={q1['payment_hash'][:34]}..."] + bal_lines(b))
 
 # --- Path 2: held -> deadline auto-refund (2 CKB, 35s deadline) ---
@@ -99,7 +99,7 @@ q2 = call(API, "/api/pay", {"id": q2["id"]})
 assert q2["state"] == "held" and q2["invoice_status"] == "Received", q2
 b = call(API, "/api/state?viewer=asker")["balances"]
 ev["held_balances_2"] = b
-snap("Second question HELD, 35s deadline", "Same escrow, short answer deadline. Watch it refund with no clicks.",
+snap("Second question HELD, 35s deadline", "Same escrow, short answer deadline. Watch the locked TLC unlock with no clicks.",
      [f"state=held invoice_status=Received payment_hash={q2['payment_hash'][:34]}...",
       f"deadline_ts={q2['deadline_ts']} (35s)"] + bal_lines(b))
 for _ in range(40):
@@ -113,7 +113,7 @@ b = st["balances"]
 ev["deadline_refund"] = {"id": q2["id"], "payment_hash": q2["payment_hash"], "state": q2["state"],
     "invoice_status": q2["invoice_status"], "refund_reason": q2.get("refund_reason"),
     "balances_after": b}
-snap("DEADLINE: auto-refund, invoice Cancelled", "No answer in time: resident deadline worker cancels, asker refunded in full, fee 0.",
+snap("DEADLINE: auto-refund, invoice Cancelled", "No answer in time: resident deadline worker cancels, the locked amount unlocks back to the asker in full (cancellation of the held invoice, not a second payment), fee 0.",
      [f"state=refunded invoice_status=Cancelled reason={q2.get('refund_reason')}",
       f"payment_hash={q2['payment_hash'][:34]}..."] + bal_lines(b))
 

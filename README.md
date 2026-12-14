@@ -9,14 +9,14 @@ Hosted demo (simulated node, labelled): https://zhanghaozhi001.github.io/askvaul
 
 Judge quick path: open the demo, create escrow → pay (HELD) → answer (Paid) → second question with 30s deadline → auto-refund. Offline boundary tests: `python3 test_offline.py` (mock RPC).
 
-**Submission video (live Fiber flow):** `askvault-demo-v4-live.mp4` (99s) shows a real run against two local fnn v0.10.1 nodes on Pudge testnet — held payment (invoice `Received`, 3 CKB locked in the TLC) → answer settlement (`Paid`, expert +3 CKB) → second held payment → deadline auto-refund (`Cancelled`, TLC cleared) — with invoice states and channel balances on screen, verified at the end by direct `get_invoice`/`get_payment` RPC. Captured 2026-12-13 18:46–18:47 CST; full hashes/balances in `live-evidence.json`, timestamped transcript in `live-run.log`, reproducible via `live_demo.py` (needs the live nodes + `server.py`). The older `askvault-demo-v3.mp4` is a labelled simulated screencast of the hosted UI and is superseded for submission.
+**Submission video (live Fiber flow):** `askvault-demo-v5-live.mp4` (99s) shows a real run against two local fnn v0.10.1 nodes on Pudge testnet — held payment (invoice `Received`, 3 CKB locked in the TLC) → answer settlement (`Paid`, expert's Fiber channel balance +3 testnet CKB, 10→13) → second held payment → deadline cancellation (`Cancelled`, locked TLC unlocks back to asker, balances 187/13) — with invoice states and channel balances on screen, verified at the end by direct `get_invoice`/`get_payment` RPC. Captured 2026-12-13 18:46–18:47 CST; full hashes/balances in `live-evidence.json`, timestamped transcript in `live-run.log`, reproducible via `live_demo.py` (needs the live nodes + `server.py`). The older `askvault-demo-v3.mp4` is a labelled simulated screencast of the hosted UI and is superseded for submission.
 
 ## Round-2 features
 
 - **Answer visibility (simulated)**: asker picks public (expert showcase) or private (public view masks the answer, escrow receipt stays public). This is a display filter only — there is no account/auth in this demo, so private answers are **not confidential** (anyone can request the asker view). Production needs authenticated question ownership.
 - **Notifications**: both sides notified on ask/pay/answer/refund (simulated in-page feed; server records them in state).
 - **Expert page**: profile card with topics and answered count; the `@fiber-expert` slug is a demo placeholder, not a live shareable URL yet.
-- **3% platform fee**: only on settled answers (expert nets 97%); refunds free. Hosted demo splits balances; local server records the fee ledger (on-chain settle moves the full price to the expert node — production would split the invoice or add a second payment).
+- **3% platform fee**: only on settled answers (expert nets 97%); refunds free. Hosted demo splits balances; local server records the fee ledger (the channel settle moves the full price to the expert node's channel balance — production would split the invoice or add a second payment).
 
 ## What is real, what is mock (plainly)
 
@@ -85,7 +85,7 @@ The browser-only simulated page is `index.html` (served locally at
    sides see the escrow receipt (payment hash + TLC balances).
 3. Expert answers → server settles with the preimage → `Paid`, answer unlocks.
 4. Deadline passes unanswered → `cancel_invoice` → (once held, the asker cannot unilaterally cancel; only the deadline refunds)
-   `Cancelled`, asker refunded in full, fee 0 on the direct channel.
+   `Cancelled`, the locked amount unlocks back to the asker in full (cancellation of the held invoice, not a second payment), fee 0 on the direct channel.
 5. Unpaid invoices expire on their own (`Expired`).
 
 Evidence: `live-evidence.json` + `live-run.log` (2026-12-13 live video run:
@@ -102,4 +102,4 @@ channel state). Channel funding tx
 Hosted demo (simulated node, labelled on-page; real evidence embedded):
 https://zhanghaozhi001.github.io/askvault-fiber/
 Repo: https://github.com/ZhangHaozhi001/askvault-fiber
-Demo video: `askvault-demo-v4-live.mp4` (live nodes, see above) with script/shot list in `SCRIPT.md`; `askvault-demo-v3.mp4` is the superseded simulated cut.
+Demo video: `askvault-demo-v5-live.mp4` (live nodes, see above) with script/shot list in `SCRIPT.md`; `askvault-demo-v3.mp4` is the superseded simulated cut.
