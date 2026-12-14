@@ -61,13 +61,19 @@ def refresh(q, db=None):
         st = invoice_status(q["payment_hash"])
     except Exception as e:
         q["sync_error"] = str(e)
+        q["last_sync_ok"] = False
         return q
+    q.pop("sync_error", None)
+    q["last_sync_ok"] = True
     q["invoice_status"] = st
     if st == "Received" and q["state"] in ("open", "held"):
         q["state"] = "held"
         q["held_at"] = q.get("held_at") or int(time.time())
     if st == "Paid":
         q["state"] = "answered"
+        if q.get("pending_answer") and not q.get("answer"):
+            q["answer"] = q.pop("pending_answer")
+            q["answered_ts"] = q.get("answered_ts") or int(time.time())
     elif st == "Cancelled":
         q["state"] = "refunded"
     elif st == "Expired":
@@ -95,10 +101,12 @@ def notify(db, who, msg):
         {"who": who, "msg": msg, "ts": int(time.time())})
 
 def public(q, viewer="asker"):
-    out = {k: v for k, v in q.items() if k != "preimage"}
+    out = {k: v for k, v in q.items() if k not in ("preimage", "pending_answer")}
+    out["answer_pending_settlement"] = bool(q.get("pending_answer"))
     if out.get("visibility") == "private" and viewer == "public" and out.get("answer"):
         out["answer"] = None
-        out["answer_hidden"] = "private answer: asker + expert only"
+        out["answer_hidden"] = ("private answer hidden in public view "
+                                "(simulated visibility, no auth/confidentiality in this demo)")
     return out
 
 def expert_profile(db):
@@ -106,7 +114,7 @@ def expert_profile(db):
     return {"handle": "@fiber-expert", "topics": ["Fiber channels", "hold invoices", "CKB payments"],
             "answered_count": len(answered),
             "platform_fees_ckb": round(sum(q.get("fee_ckb", 0) for q in answered), 4),
-            "fee_rate": FEE_RATE, "refund_fee": 0, "slug": "askvault-fiber/#expert (demo anchor, not a live shareable URL yet)"}
+            "fee_rate": FEE_RATE, "refund_fee": 0, "slug": "@fiber-expert (demo placeholder, not a live shareable URL yet)"}
 
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
@@ -125,8 +133,9 @@ class H(BaseHTTPRequestHandler):
         return json.loads(self.rfile.read(n) or b"{}")
 
     def do_GET(self):
-        if self.path in ("/", "/index.html"):
-            p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html")
+        if self.path in ("/", "/index.html", "/local.html", "/sim.html"):
+            fname = "index.html" if self.path == "/sim.html" else "local.html"
+            p = os.path.join(os.path.dirname(os.path.abspath(__file__)), fname)
             b = open(p, "rb").read()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -143,6 +152,7 @@ class H(BaseHTTPRequestHandler):
                 self.send_json({"questions": [public(q, viewer) for q in db["questions"]],
                                 "balances": balances(), "now": int(time.time()),
                                 "expert_profile": expert_profile(db),
+                                "visibility_note": "private = simulated visibility only (display filter, no auth/confidentiality in this demo)",
                                 "notifications": db.get("notifications", [])[-20:]})
         else:
             self.send_json({"error": "not found"}, 404)
@@ -209,17 +219,39 @@ class H(BaseHTTPRequestHandler):
                             raise RuntimeError(f"cannot answer in state {q['state']}")
                         if not str(d.get("answer", "")).strip():
                             raise RuntimeError("answer required")
-                        q["answer"] = d["answer"]
-                        q["answered_ts"] = int(time.time())
-                        rpc(EXPERT_RPC, "settle_invoice",
-                            {"payment_hash": q["payment_hash"],
-                             "payment_preimage": q["preimage"]})
+                        # P1: never settle on stale state or past the refund deadline
+                        if not q.get("last_sync_ok"):
+                            raise RuntimeError("invoice sync failed; settlement blocked, retry when node is reachable")
+                        if time.time() > q["deadline_ts"]:
+                            raise RuntimeError("answer deadline passed; escrow will auto-refund, settlement blocked")
+                        # P0: persist answer + settlement intent BEFORE the
+                        # irreversible settle RPC, so a lost RPC response can
+                        # never leave a Paid invoice with a lost answer.
+                        q["pending_answer"] = d["answer"]
+                        q["settle_intent_ts"] = int(time.time())
+                        save(db)
+                        try:
+                            rpc(EXPERT_RPC, "settle_invoice",
+                                {"payment_hash": q["payment_hash"],
+                                 "payment_preimage": q["preimage"]})
+                        except Exception:
+                            # Ambiguous outcome: reconcile idempotently. If the
+                            # invoice is Paid, refresh() promotes the persisted
+                            # pending answer; if still Received, the answer
+                            # stays persisted and this call may be retried.
+                            refresh(q, db)
+                            save(db)
+                            if q["state"] != "answered":
+                                raise RuntimeError("settle outcome unconfirmed; answer persisted, retry to reconcile")
                         for _ in range(40):
                             refresh(q, db)
                             if q["state"] == "answered":
                                 break
                             time.sleep(1.5)
-                        q["balances_after"] = balances()
+                        try:
+                            q["balances_after"] = balances()
+                        except Exception as e:
+                            q["balances_after_error"] = str(e)
                         # Fee accounting: settle moves the full price through the channel to the
                         # expert node in this demo; the 3% platform fee is recorded in
                         # the ledger (production: split invoice or second payment).
