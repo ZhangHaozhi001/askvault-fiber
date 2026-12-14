@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm');
-const h=fs.readFileSync(__dirname+'/hosted/index.html','utf8');
+const h=fs.readFileSync(__dirname+'/index.html','utf8');
 let js=h.match(/<script>([\s\S]*)<\/script>/)[1];
 const els={};
 function el(id){return els[id]||(els[id]={id,value:'',textContent:'',innerHTML:'',style:{}})}

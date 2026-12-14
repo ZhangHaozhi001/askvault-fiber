@@ -25,16 +25,24 @@ q = api("/api/answer", {"id": q["id"], "answer": "Funds lock in the TLC until th
 show("answer1", q); assert q["state"] == "answered" and q["invoice_status"] == "Paid"
 ev["settle"] = {k: q[k] for k in ("id", "payment_hash", "state", "invoice_status")}
 
-# 2) cancel path: ask 2 CKB -> pay -> refund, balances unchanged net
+# 2) cancel path: cancellation is only allowed BEFORE payment (open invoice).
+# Once held, the asker cannot unilaterally cancel; only the deadline refunds.
 q = api("/api/ask", {"asker": "fan-02", "price_ckb": 2, "deadline_s": 3600, "question": "Will you refund me?"})
-q = api("/api/pay", {"id": q["id"]}); show("pay2", q); assert q["state"] == "held"
-q = api("/api/cancel", {"id": q["id"]}); show("cancel2", q)
+q = api("/api/cancel", {"id": q["id"]}); show("cancel2-open", q)
 assert q["state"] == "refunded" and q["invoice_status"] == "Cancelled"
-ev["cancel"] = {k: q[k] for k in ("id", "payment_hash", "state", "invoice_status")}
+ev["cancel"] = ev["cancel_before_pay"] = {k: q[k] for k in ("id", "payment_hash", "state", "invoice_status")}
 
 # 3) deadline path: ask 1 CKB, deadline 25s -> pay -> wait -> auto refund on poll
 q = api("/api/ask", {"asker": "fan-03", "price_ckb": 1, "deadline_s": 25, "question": "Answer in 25 seconds?"})
 q = api("/api/pay", {"id": q["id"]}); show("pay3", q); assert q["state"] == "held"
+# held escrow must reject unilateral cancellation (deadline is the only refund)
+import urllib.error
+try:
+    api("/api/cancel", {"id": q["id"]}); raise AssertionError("held cancel was not rejected")
+except urllib.error.HTTPError as e:
+    assert e.code == 400, e.code
+    print("held-cancel correctly rejected HTTP 400", flush=True)
+ev["held_cancel_rejected"] = True
 for _ in range(30):
     time.sleep(3)
     st = api("/api/state")

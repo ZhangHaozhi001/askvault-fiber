@@ -1,0 +1,137 @@
+{
+ "run_started": "2026-12-13 18:46:34 CST",
+ "network": "Pudge testnet",
+ "fnn": "v0.10.1 (two local nodes, direct channel)",
+ "node_asker": {
+  "version": "0.10.1",
+  "pubkey": "025c028025a7ebfcb7ce15a62fa7433d3cb29224a494defa2099387608b403c4a1",
+  "chain_hash": "0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606"
+ },
+ "node_expert": {
+  "version": "0.10.1",
+  "pubkey": "026935907784d15541f61c8c47c9d644fdc477ed1e6abd6e1722fd12c59f9d3050",
+  "chain_hash": "0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606"
+ },
+ "balances_start": {
+  "asker": {
+   "local_ckb": 190.0,
+   "offered_tlc_ckb": 0.0,
+   "received_tlc_ckb": 0.0,
+   "channel_state": "ChannelReady",
+   "channel_id": "0x3a5c6a787c8a5723db2d99ae79a5d9f5109d683acd4c203a33c393ea03a02513"
+  },
+  "expert": {
+   "local_ckb": 10.0,
+   "offered_tlc_ckb": 0.0,
+   "received_tlc_ckb": 0.0,
+   "channel_state": "ChannelReady",
+   "channel_id": "0x3a5c6a787c8a5723db2d99ae79a5d9f5109d683acd4c203a33c393ea03a02513"
+  }
+ },
+ "held_balances_1": {
+  "asker": {
+   "local_ckb": 190.0,
+   "offered_tlc_ckb": 3.0,
+   "received_tlc_ckb": 0.0,
+   "channel_state": "ChannelReady",
+   "channel_id": "0x3a5c6a787c8a5723db2d99ae79a5d9f5109d683acd4c203a33c393ea03a02513"
+  },
+  "expert": {
+   "local_ckb": 10.0,
+   "offered_tlc_ckb": 0.0,
+   "received_tlc_ckb": 3.0,
+   "channel_state": "ChannelReady",
+   "channel_id": "0x3a5c6a787c8a5723db2d99ae79a5d9f5109d683acd4c203a33c393ea03a02513"
+  }
+ },
+ "settle": {
+  "id": "d6ed4ae2",
+  "payment_hash": "0x3456783b00e4082af704b8f5ca2d098c70da06f7369dc99ab76f12b94b0357e6",
+  "state": "answered",
+  "invoice_status": "Paid",
+  "balances_after": {
+   "asker": {
+    "local_ckb": 187.0,
+    "offered_tlc_ckb": 0.0,
+    "received_tlc_ckb": 0.0,
+    "channel_state": "ChannelReady",
+    "channel_id": "0x3a5c6a787c8a5723db2d99ae79a5d9f5109d683acd4c203a33c393ea03a02513"
+   },
+   "expert": {
+    "local_ckb": 13.0,
+    "offered_tlc_ckb": 0.0,
+    "received_tlc_ckb": 0.0,
+    "channel_state": "ChannelReady",
+    "channel_id": "0x3a5c6a787c8a5723db2d99ae79a5d9f5109d683acd4c203a33c393ea03a02513"
+   }
+  }
+ },
+ "held_balances_2": {
+  "asker": {
+   "local_ckb": 187.0,
+   "offered_tlc_ckb": 2.0,
+   "received_tlc_ckb": 0.0,
+   "channel_state": "ChannelReady",
+   "channel_id": "0x3a5c6a787c8a5723db2d99ae79a5d9f5109d683acd4c203a33c393ea03a02513"
+  },
+  "expert": {
+   "local_ckb": 13.0,
+   "offered_tlc_ckb": 0.0,
+   "received_tlc_ckb": 2.0,
+   "channel_state": "ChannelReady",
+   "channel_id": "0x3a5c6a787c8a5723db2d99ae79a5d9f5109d683acd4c203a33c393ea03a02513"
+  }
+ },
+ "deadline_refund": {
+  "id": "1c2afd65",
+  "payment_hash": "0x965a28adefe2cdb11e35b6c7baa63ff80e4012eec567ddbeecaee400a42d3a2f",
+  "state": "refunded",
+  "invoice_status": "Cancelled",
+  "refund_reason": "answer deadline passed, platform auto-cancel",
+  "balances_after": {
+   "asker": {
+    "local_ckb": 187.0,
+    "offered_tlc_ckb": 0.0,
+    "received_tlc_ckb": 0.0,
+    "channel_state": "ChannelReady",
+    "channel_id": "0x3a5c6a787c8a5723db2d99ae79a5d9f5109d683acd4c203a33c393ea03a02513"
+   },
+   "expert": {
+    "local_ckb": 13.0,
+    "offered_tlc_ckb": 0.0,
+    "received_tlc_ckb": 0.0,
+    "channel_state": "ChannelReady",
+    "channel_id": "0x3a5c6a787c8a5723db2d99ae79a5d9f5109d683acd4c203a33c393ea03a02513"
+   }
+  }
+ },
+ "direct_rpc_verification": {
+  "settle": {
+   "invoice_status": "Paid",
+   "payment_status": "Success",
+   "fee": "0x0"
+  },
+  "deadline_refund": {
+   "invoice_status": "Cancelled",
+   "payment_status": "Failed",
+   "fee": "0x0"
+  }
+ },
+ "balances_end": {
+  "asker": {
+   "local_ckb": 187.0,
+   "offered_tlc_ckb": 0.0,
+   "received_tlc_ckb": 0.0,
+   "channel_state": "ChannelReady",
+   "channel_id": "0x3a5c6a787c8a5723db2d99ae79a5d9f5109d683acd4c203a33c393ea03a02513"
+  },
+  "expert": {
+   "local_ckb": 13.0,
+   "offered_tlc_ckb": 0.0,
+   "received_tlc_ckb": 0.0,
+   "channel_state": "ChannelReady",
+   "channel_id": "0x3a5c6a787c8a5723db2d99ae79a5d9f5109d683acd4c203a33c393ea03a02513"
+  }
+ },
+ "run_finished": "2026-12-13 18:47:16 CST"
+}

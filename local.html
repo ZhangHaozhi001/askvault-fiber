@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<title>AskVault (local live-node mode) — escrowed on Fiber hold invoices</title>
+<style>body{font-family:system-ui,sans-serif;max-width:860px;margin:24px auto;padding:0 16px;background:#0d1117;color:#e6edf3}.card{border:1px solid #30363d;border-radius:10px;padding:14px;margin:12px 0;background:#161b22}input,textarea,select{width:100%;margin:4px 0 10px;padding:8px;border-radius:6px;border:1px solid #30363d;background:#0d1117;color:#e6edf3}button{padding:8px 14px;border-radius:6px;border:0;background:#238636;color:#fff;cursor:pointer;margin-right:8px}small{color:#8b949e}code{color:#79c0ff}.badge{border:1px solid #30363d;border-radius:20px;padding:2px 10px}</style></head>
+<body>
+<h1>AskVault — local live-node mode</h1>
+<div class="card"><b>This page is API-backed.</b> Every action calls <code>server.py</code> (<code>/api/ask|pay|answer|cancel|state</code>), which talks JSON-RPC to two live <code>fnn</code> nodes (asker + expert). Nothing here is simulated; if the nodes are down you will see sync errors, not fake balances. The browser-only simulated demo is at <a href="/sim.html" style="color:#79c0ff">/sim.html</a> (and on GitHub Pages).</div>
+<div class="card" id="balances">Loading balances from live nodes…</div>
+<div class="card"><h3>Ask a paid question</h3>
+<label>Asker name<input id="asker" value="fan-01"></label>
+<label>Question<textarea id="question">How do hold invoices escrow a payment?</textarea></label>
+<label>Price (testnet CKB)<input id="price" type="number" value="3"></label>
+<label>Answer deadline (seconds)<input id="deadline" type="number" value="3600"></label>
+<label>Visibility<select id="visibility"><option value="public">Public (showcase)</option><option value="private">Private (hidden in public view; simulated visibility, no auth)</option></select></label>
+<button onclick="ask()">Create escrow invoice</button><small>Private = display filter only in this demo; there is no account/auth, so it is not confidential.</small></div>
+<div class="card"><label>View as<select id="viewAs" onchange="load()"><option value="asker">Asker</option><option value="public">Public (private answers hidden)</option></select></label></div>
+<div id="list"></div>
+<div class="card"><h3>Notifications</h3><div id="notes"></div></div>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function api(path,body){const r=await fetch(path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});const d=await r.json();if(!r.ok)throw new Error(d.error||r.status);return d}
+async function act(fn){try{await fn();await load()}catch(e){alert(e.message);await load()}}
+function ask(){act(()=>api('/api/ask',{asker:$('asker').value,question:$('question').value,price_ckb:+$('price').value,deadline_s:+$('deadline').value,visibility:$('visibility').value}))}
+function pay(id){act(()=>api('/api/pay',{id}))}
+function cancel(id){act(()=>api('/api/cancel',{id}))}
+const drafts={};
+document.addEventListener('input',e=>{if(e.target.id&&e.target.id.startsWith('a-'))drafts[e.target.id.slice(2)]=e.target.value});
+function answer(id){act(async()=>{await api('/api/answer',{id,answer:$('a-'+id).value});delete drafts[id]})}
+async function load(){
+ try{
+  const s=await api('/api/state?viewer='+$('viewAs').value);
+  const b=s.balances;
+  $('balances').innerHTML=`<b>Live channel balances</b> · asker ${b.asker.local_ckb} CKB (offered TLC ${b.asker.offered_tlc_ckb}) · expert ${b.expert.local_ckb} CKB (received TLC ${b.expert.received_tlc_ckb}) · channel ${esc(b.asker.channel_state)} <code>${esc(b.asker.channel_id||'')}</code>`;
+  const ae=document.activeElement,editing=ae&&ae.id&&ae.id.startsWith('a-')?ae:null;
+  const sel=editing?{id:editing.id,start:editing.selectionStart,end:editing.selectionEnd}:null;
+  if(!(editing&&editing.value)){$('list').innerHTML=s.questions.slice().reverse().map(q=>`<div class="card"><span class="badge">${esc(q.state)}</span> <b>${q.price_ckb} CKB</b> · ${esc(q.asker)} · invoice: ${esc(q.invoice_status)} · ${esc(q.visibility)}${q.sync_error?` · <b>sync error:</b> ${esc(q.sync_error)}`:''}
+   <p>${esc(q.question)}</p>
+   ${q.answer?`<p><b>Answer:</b> ${esc(q.answer)}</p>`:q.answer_hidden?`<p><b>Answer:</b> <small>${esc(q.answer_hidden)}</small></p>`:''}
+   ${q.answer_pending_settlement?'<p><small>Answer persisted; settlement reconciliation pending — retry Submit answer.</small></p>':''}
+   ${q.state==='open'?`<button onclick="pay('${q.id}')">Pay into escrow (hold)</button><button onclick="cancel('${q.id}')">Cancel before payment</button>`:''}
+   ${q.state==='held'?`<textarea id="a-${q.id}" rows="2" placeholder="Expert answer — submitting settles the hold invoice"></textarea><button onclick="answer('${q.id}')">Submit answer &amp; settle</button><small>Held escrow cannot be cancelled unilaterally — only the deadline refunds it.</small>`:''}
+   <br><small>payment_hash <code>${esc(q.payment_hash)}</code>${q.refund_reason?' · '+esc(q.refund_reason):''}</small></div>`).join('')||'<div class="card">No questions yet.</div>';
+   for(const[id,v]of Object.entries(drafts)){const t=$('a-'+id);if(t)t.value=v}
+   if(sel){const t=$(sel.id);if(t){t.focus();try{t.setSelectionRange(sel.start,sel.end)}catch(e){}}}
+  }
+  $('notes').innerHTML=(s.notifications||[]).map(n=>`<div><small>${esc(n.who)}:</small> ${esc(n.msg)}</div>`).join('');
+ }catch(e){$('balances').textContent='Live node/API error: '+e.message}
+}
+load();setInterval(load,5000);
+</script></body></html>
